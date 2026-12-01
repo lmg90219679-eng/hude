@@ -126,10 +126,10 @@ namespace Escape.Audio
         }
 
         /// <summary>소리 파일을 한 지점에서 입체음으로 한 번 재생한다 (문, 서랍, 레버 등). 파일이 없으면 아무것도 안 한다.</summary>
-        public void PlayAt(string clipName, Vector3 position, float volume = 1f, float maxDistance = 28f)
+        public void PlayAt(string clipName, Vector3 position, float volume = 1f, float maxDistance = 28f, float startTime = 0f)
         {
             var clip = Load(clipName);
-            if (clip == null) return;
+            if (clip == null || startTime >= clip.length - 0.05f) return;
             var go = new GameObject("Sfx_" + clipName);
             go.transform.position = position;
             var s = go.AddComponent<AudioSource>();
@@ -140,15 +140,62 @@ namespace Escape.Audio
             s.minDistance = 1.5f;
             s.maxDistance = maxDistance;
             s.pitch = Random.Range(0.94f, 1.06f);
+            s.time = startTime;
             s.Play();
-            Destroy(go, clip.length / Mathf.Max(0.5f, s.pitch) + 0.2f);
+            Destroy(go, (clip.length - startTime) / Mathf.Max(0.5f, s.pitch) + 0.2f);
+        }
+
+        // ---------- 소리 저장과 불러오기 ----------
+        // 재생 중인 소리를 저장했다가, 불러올 때 그 소리의 남은 부분을 이어서 들려 준다.
+
+        struct LiveShot { public string name; public float vol, start, length; }
+        readonly System.Collections.Generic.List<LiveShot> liveShots = new System.Collections.Generic.List<LiveShot>();
+
+        /// <summary>재생한 한 번짜리 소리를 기록해 둔다 (아직 재생 중인 것만 남긴다).</summary>
+        void Track(string name, AudioClip clip, float vol, float startOffset = 0f)
+        {
+            if (clip == null) return;
+            liveShots.RemoveAll(l => Time.time - l.start >= l.length);
+            liveShots.Add(new LiveShot { name = name, vol = vol, start = Time.time - startOffset, length = clip.length });
+        }
+
+        /// <summary>지금 재생 중인 소리를 저장용으로 내보낸다. spatial이면 자리가 있는 소리(문, 서랍 등)다.</summary>
+        public void ExportSounds(System.Collections.Generic.List<SoundSave> list)
+        {
+            foreach (var a in FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
+            {
+                if (a.clip == null || !a.gameObject.name.StartsWith("Sfx_") || a.gameObject.name.StartsWith("Sfx_Resumed_")) continue;
+                if (a.time >= a.clip.length - 0.05f) continue;
+                var p = a.transform.position;
+                list.Add(new SoundSave { name = a.gameObject.name.Substring(4), spatial = true, x = p.x, y = p.y, z = p.z, vol = a.volume, maxDist = a.maxDistance, time = a.time });
+            }
+            foreach (var l in liveShots)
+            {
+                float t = Time.time - l.start;
+                if (t < l.length - 0.05f) list.Add(new SoundSave { name = l.name, vol = l.vol, time = t });
+            }
+        }
+
+        /// <summary>저장한 소리를 남은 부분부터 다시 들려 준다.</summary>
+        public void RestoreSound(SoundSave s)
+        {
+            if (s.spatial) { PlayAt(s.name, new Vector3(s.x, s.y, s.z), s.vol, s.maxDist, s.time); return; }
+            var clip = Load(s.name);
+            if (clip == null || s.time >= clip.length - 0.05f) return;
+            var go = new GameObject("Sfx_Resumed_" + s.name);
+            go.transform.SetParent(transform, false);
+            var src = go.AddComponent<AudioSource>();
+            src.clip = clip; src.volume = s.vol; src.spatialBlend = 0f; src.time = s.time;
+            src.Play();
+            Track(s.name, clip, s.vol, s.time);
+            Destroy(go, clip.length - s.time + 0.2f);
         }
 
         /// <summary>플레이어 자신이 내는 소리(줍기, 인벤토리)를 한 번 재생한다.</summary>
         public void PlayUi(string clipName, float volume = 1f)
         {
             var clip = Load(clipName);
-            if (clip != null) sfx.PlayOneShot(clip, volume);
+            if (clip != null) { sfx.PlayOneShot(clip, volume); Track(clipName, clip, volume); }
         }
 
         AudioClip growl;
@@ -206,6 +253,7 @@ namespace Escape.Audio
         {
             if (ding == null) ding = Load("Ding") ?? ProceduralSounds.Ding();
             sfx.PlayOneShot(ding, 0.9f);
+            Track("Ding", ding, 0.9f);
         }
 
         /// <summary>엘리베이터가 움직이는 동안 낮은 윙윙 소리를 켜고 끈다.</summary>
@@ -276,12 +324,14 @@ namespace Escape.Audio
         {
             if (alarm == null) alarm = Load("Alarm") ?? ProceduralSounds.Alarm();
             sfx.PlayOneShot(alarm, 0.9f);
+            Track("Alarm", alarm, 0.9f);
         }
 
         public void PlayMetal()
         {
             if (metal == null) metal = Load("MetalClang") ?? ProceduralSounds.Metal();
             sfx.PlayOneShot(metal, 1f);
+            Track("MetalClang", metal, 1f);
         }
 
         void OnStep(bool crouching, bool sprinting)

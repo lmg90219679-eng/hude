@@ -15,6 +15,9 @@ namespace Escape.Core
 
     [Serializable] public class DoorSave { public string k; public bool open, unlocked, byChaser; }
     [Serializable] public class ContainerSave { public string k; public bool open; public int kind; public int type; public string text; }   // kind 0=빈 서랍, 1=아이템, 2=방 열쇠, 3=잡동사니
+    [Serializable] public class SmokeSave { public float x, y, z, left; }
+    [Serializable] public class SoundSave { public string name; public bool spatial; public float x, y, z, vol, maxDist, time; }
+
     [Serializable]
     public class ChaserSave
     {
@@ -53,6 +56,8 @@ namespace Escape.Core
         public float elevSeconds;
 
         public List<ChaserSave> chasers = new List<ChaserSave>();
+        public List<SmokeSave> smokes = new List<SmokeSave>();
+        public List<SoundSave> sounds = new List<SoundSave>();
     }
 
     /// <summary>
@@ -197,6 +202,10 @@ namespace Escape.Core
                 });
             }
 
+            var thrower = UnityEngine.Object.FindFirstObjectByType<Interactor>();
+            if (thrower != null) thrower.ExportSmokes(d.smokes);
+            if (Escape.Audio.GameAudio.Instance != null) Escape.Audio.GameAudio.Instance.ExportSounds(d.sounds);
+
             try
             {
                 Directory.CreateDirectory(Application.persistentDataPath);
@@ -266,6 +275,10 @@ namespace Escape.Core
                 c.RestoreState(new Vector3(s.x, s.y, s.z), s.yaw, (ChaserAI.State)s.state, s.waypoint, s.search,
                                new Vector3(s.lx, s.ly, s.lz), s.grace, s.hunt, s.active);
             }
+
+            var thrower = UnityEngine.Object.FindFirstObjectByType<Interactor>();
+            if (thrower != null) foreach (var s in d.smokes) thrower.RestoreSmoke(new Vector3(s.x, s.y, s.z), s.left);
+            if (Escape.Audio.GameAudio.Instance != null) foreach (var s in d.sounds) Escape.Audio.GameAudio.Instance.RestoreSound(s);
 
             if (GameFlow.Instance != null) GameFlow.Instance.RestoreElapsed(d.elapsed);
             inv.Say("저장한 판을 불러왔다");

@@ -93,18 +93,36 @@ namespace Escape.Interaction
             Vector3 target = cameraTransform.position + forward.normalized * smokeThrowDistance;
             target.y = 0f;
             inventory.Say("연막을 던졌다");
-            StartCoroutine(SmokeRoutine(target));
+            StartCoroutine(SmokeRoutine(target, smokeDuration));
         }
 
-        System.Collections.IEnumerator SmokeRoutine(Vector3 point)
+        // 던져서 아직 연기가 나는 연막 (자리, 끝나는 시각). 저장할 때 쓴다.
+        readonly System.Collections.Generic.List<(Vector3 point, float endsAt)> smokes = new System.Collections.Generic.List<(Vector3, float)>();
+
+        public void ExportSmokes(System.Collections.Generic.List<SmokeSave> list)
         {
+            foreach (var (point, endsAt) in smokes)
+                if (endsAt > Time.time) list.Add(new SmokeSave { x = point.x, y = point.y, z = point.z, left = endsAt - Time.time });
+        }
+
+        /// <summary>저장한 연막을 남은 시간만큼 다시 피운다.</summary>
+        public void RestoreSmoke(Vector3 point, float secondsLeft)
+        {
+            if (secondsLeft > 0.1f) StartCoroutine(SmokeRoutine(point, secondsLeft));
+        }
+
+        System.Collections.IEnumerator SmokeRoutine(Vector3 point, float duration)
+        {
+            var entry = (point, endsAt: Time.time + duration);
+            smokes.Add(entry);
             float t = 0f;
-            while (t < smokeDuration)
+            while (t < duration)
             {
                 NoiseSystem.Emit(point, smokeNoiseRadius);
                 t += 0.5f;
                 yield return new WaitForSeconds(0.5f);
             }
+            smokes.Remove(entry);
         }
     }
 }
