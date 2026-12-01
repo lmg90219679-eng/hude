@@ -126,6 +126,7 @@ namespace Escape.EditorTools
             BuildHospitalRooms(map.transform);
             BuildDecayProps(map.transform);
             BuildClutter(map.transform);
+            BuildRoomFeatures(map.transform);
             ResolveLayout(map.transform);
             BuildNavMeshForTower(map);
 

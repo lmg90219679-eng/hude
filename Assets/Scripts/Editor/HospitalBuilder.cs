@@ -238,11 +238,15 @@ namespace Escape.EditorTools
         static Material WallMaterialFor(float length) => wallMat;
 
         /// <summary>모든 층의 방과 복도에 소품을 놓는다. 없는 모델은 건너뛴다 (모델이 준비되는 대로 늘어난다).</summary>
+        static List<Vector3> earlyHideExits = new List<Vector3>();   // 옷장 등 먼저 놓인 숨는 곳의 출구 (소품을 띄울 때 피한다)
+
         static void BuildHospitalRooms(Transform parent)
         {
             var root = new GameObject("HospitalProps").transform;
             root.SetParent(parent);
             int placed = 0, skipped = 0;
+            earlyHideExits = Object.FindObjectsByType<HidingSpot>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Select(h => h.transform.Find("ExitPoint")).Where(t => t != null).Select(t => t.position).ToList();
 
             for (int f = 0; f < TowerLayout.Floors; f++)
             {
@@ -289,11 +293,25 @@ namespace Escape.EditorTools
             var anchor = ResolveAnchor(anchorName, room);
             Vector3 center = TowerLayout.RoomCenter(floor, room);
             Vector3 pos = center + new Vector3(anchor.pos.x, 0f, anchor.pos.y);
-            return PlacePropAt(root, floor, model, pos, anchor.faceYaw, anchor);
+
+            // 모든 소품이 벽에 똑같이 붙어 줄 서 보이지 않게: 숨는 곳이 아닌 소품은 방 안쪽으로 조금 띄우고 살짝 돌린다
+            float yaw = anchor.faceYaw;
+            string resolved = ResolveModel(model);
+            bool nearExit = earlyHideExits.Any(e => Mathf.Abs(e.y - TowerLayout.FloorY(floor)) < 2f && Vector2.Distance(new Vector2(e.x, e.z), new Vector2(pos.x, pos.z)) < 2.6f);
+            if (resolved != null && resolved != "HospitalBed" && !LowHideProps.ContainsKey(resolved) && !nearExit)   // 옷장 출구 옆은 그대로 둔다
+            {
+                int h = floor * 131 + room * 17;
+                foreach (char c in anchorName) h = h * 31 + c;
+                var jr = new System.Random(h);
+                Vector3 inward = (center - pos); inward.y = 0f;
+                if (inward.sqrMagnitude > 0.01f) pos += inward.normalized * (float)(jr.NextDouble() * 0.28);
+                yaw += (float)(jr.NextDouble() * 16.0 - 8.0);
+            }
+            return PlacePropAt(root, floor, model, pos, yaw, anchor);
         }
 
         /// <summary>소품 하나를 pos에 놓는다 (faceYaw: 소품이 바라볼 방향). anchor가 있으면 침대에 숨는 자리를 붙인다.</summary>
-        static bool PlacePropAt(Transform root, int floor, string model, Vector3 pos, float faceYaw, AnchorSpot? anchor)
+        static bool PlacePropAt(Transform root, int floor, string model, Vector3 pos, float faceYaw, AnchorSpot? anchor, float tilt = 0f)
         {
             model = ResolveModel(model);
             if (model == null) return false;
@@ -305,6 +323,14 @@ namespace Escape.EditorTools
 
             var go = PropTools.Instantiate(model, holder, spec.height, spec.maxSide, faceYaw + spec.frontYaw);
             if (go == null) { Object.DestroyImmediate(holder.gameObject); return false; }
+
+            if (tilt != 0f)
+            {
+                // 쓰러뜨려 눕힌다: 바닥 중앙을 축으로 옆으로 돌린 뒤 바닥에 다시 맞춘다
+                go.transform.Rotate(0f, 0f, tilt, Space.World);
+                var tb = PropTools.Bounds(go);
+                go.transform.position += Vector3.up * (TowerLayout.FloorY(floor) - tb.min.y + 0.02f);
+            }
 
             // 충돌체 (플레이어가 통과하지 못한다) + 추적자 길찾기에서 비켜 가도록 걸을 수 없는 구역 표시
             var b = PropTools.Bounds(go);

@@ -132,7 +132,9 @@ namespace Escape.EditorTools
                         float half = Mathf.Max(spec.maxSide, 0.7f) * 0.5f + 0.15f;
                         if (Physics.CheckBox(center, new Vector3(half, 0.55f, half), Quaternion.Euler(0f, yaw, 0f))) continue;
 
-                        if (PlacePropAt(root, f, resolved, new Vector3(x, y, z), yaw, null)) { got++; placed++; }
+                        // 일부는 쓰러져 누워 있다 (똑같이 서 있는 잡동사니만 보이지 않게)
+                        float tilt = rng.Next(100) < 30 ? (rng.Next(2) == 0 ? 90f : -90f) : 0f;
+                        if (PlacePropAt(root, f, resolved, new Vector3(x, y, z), yaw, null, tilt)) { got++; placed++; }
                     }
                 }
             }
@@ -160,6 +162,8 @@ namespace Escape.EditorTools
             if (hp != null) foreach (Transform t in hp.transform) Collect(t, t.GetComponent<Escape.Interaction.HidingSpot>() != null ? 3 : 2);
             var cl = GameObject.Find("Tower/RoomClutter");
             if (cl != null) foreach (Transform t in cl.transform) Collect(t, 1);
+            var rf = GameObject.Find("Tower/RoomFeatures");
+            if (rf != null) foreach (Transform t in rf.transform) Collect(t, 4);   // 기둥, 칸막이: 소품보다 우선
             foreach (var c in Object.FindObjectsByType<Escape.Interaction.Container>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Collect(c.transform, 3);
             foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(x => x.name == "Locker")) Collect(t, 3);
 
@@ -189,7 +193,9 @@ namespace Escape.EditorTools
                 foreach (var e in entries)
                 {
                     if (gone.Contains(e) || e.t == null || e.t == hs.transform || e.t.IsChildOf(hs.transform)) continue;
-                    if (zone.Intersects(e.b)) { Kill(e); exitRemoved++; }
+                    var z = zone;
+                    if (e.priority == 1) z.Expand(new Vector3(0.9f, 0f, 0.9f));   // 잡동사니는 출구 둘레를 더 넉넉히 비운다 (걸어 나올 폭)
+                    if (z.Intersects(e.b)) { Kill(e); exitRemoved++; }
                 }
             }
 
