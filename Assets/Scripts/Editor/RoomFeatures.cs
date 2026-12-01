@@ -75,7 +75,7 @@ namespace Escape.EditorTools
                 if (ex != null) exits.Add((TowerLayout.FloorOf(ex.position.y), new Vector2(ex.position.x, ex.position.z)));
             }
             foreach (var hs in Object.FindObjectsByType<Escape.Interaction.HidingSpot>(FindObjectsInactive.Include, FindObjectsSortMode.None)) AddExit(hs.transform);
-            int centers = 0, pillars = 0, partitions = 0, beams = 0;
+            int centers = 0, pillars = 0, partitions = 0, beams = 0, pilasters = 0, bulkheads = 0, platforms = 0;
 
             for (int f = 0; f < TowerLayout.Floors; f++)
             {
@@ -103,6 +103,14 @@ namespace Escape.EditorTools
                         if (!SpineClear(p, half, center, doors)) return false;
                         foreach (var ex in exits) if (ex.floor == f && Vector2.Distance(ex.pos, p) < half + 1.1f) return false;
                         return !Physics.CheckBox(new Vector3(p.x, y + 0.9f, p.y), new Vector3(half, 0.6f, half), Quaternion.Euler(0f, yaw, 0f));
+                    }
+
+                    // 직사각형 자리 검사: 길(걷는 곳)과 출구를 비우고, 다른 물체와 겹치지 않아야 한다
+                    bool FreeRect(Vector2 p, float hx, float hz, float spineRadius, float height)
+                    {
+                        if (!SpineClear(p, spineRadius, center, doors)) return false;
+                        foreach (var ex in exits) if (ex.floor == f && Vector2.Distance(ex.pos, p) < Mathf.Max(hx, hz) + 1.1f) return false;
+                        return !Physics.CheckBox(new Vector3(p.x, y + height * 0.5f + 0.05f, p.y), new Vector3(hx, height * 0.5f, hz));
                     }
 
                     // 1) 중앙 소품 무리
@@ -149,13 +157,15 @@ namespace Escape.EditorTools
                     // 3) 낮은 칸막이 벽: 벽에서 뻗어 나온 반 높이 벽 (일부 방)
                     if (r.width >= 4.8f && rng.Next(100) < 45)
                     {
-                        float len = 2.2f + (float)rng.NextDouble() * 0.8f;
+                        float lenMax = r.width * 0.5f - SpineClearance - 0.4f;   // 방 중심의 걷는 길을 막지 않는 길이
+                        float len = Mathf.Min(2.2f + (float)rng.NextDouble() * 0.8f, lenMax);
                         bool west = rng.Next(2) == 0;
                         float zz = Mathf.Lerp(r.yMin + 1.8f, r.yMax - 1.8f, (float)rng.NextDouble());
                         float cx = west ? r.xMin + 0.15f + len * 0.5f : r.xMax - 0.15f - len * 0.5f;
                         var p = new Vector2(cx, zz);
                         // 벽 쪽 끝에서 안쪽 끝까지 모두 길을 막지 않아야 한다
-                        bool ok = Enumerable.Range(0, 5).All(i => Free(new Vector2(Mathf.Lerp(cx - len * 0.5f, cx + len * 0.5f, i / 4f), zz), 0.15f, 0f));
+                        var innerEnd = new Vector2(west ? cx + len * 0.5f : cx - len * 0.5f, zz);
+                        bool ok = len >= 1.3f && SpineClear(innerEnd, 0.15f, center, doors) && FreeRect(p, len * 0.5f - 0.1f, 0.3f, 0.1f, 1.2f);
                         if (ok)
                         {
                             var wall = Box("Partition", root, new Vector3(cx, y + 0.65f, zz), new Vector3(len, 1.3f, 0.14f), concrete);
@@ -178,9 +188,54 @@ namespace Escape.EditorTools
                             beams++;
                         }
                     }
+
+                    // 5) 벽 기둥(벽에 붙은 얇은 기둥): 긴 벽을 따라 3m쯤마다. 벽이 밋밋하지 않게 리듬을 준다
+                    if (rng.Next(100) < 55)
+                    {
+                        int made = 0;
+                        for (int side = 0; side < 4 && made < 5; side++)
+                        {
+                            bool alongX = side < 2;   // 남/북쪽 벽은 x를 따라, 서/동쪽 벽은 z를 따라
+                            float len = alongX ? r.width : r.height;
+                            if (len < 5f) continue;
+                            float off = 0.45f + (float)rng.NextDouble() * 0.8f;
+                            for (float t = 1.6f + off; t < len - 1.4f && made < 5; t += 3.2f + (float)rng.NextDouble() * 0.9f)
+                            {
+                                Vector2 p = alongX ? new Vector2(r.xMin + t, side == 0 ? r.yMin + 0.34f : r.yMax - 0.34f)
+                                                   : new Vector2(side == 2 ? r.xMin + 0.34f : r.xMax - 0.34f, r.yMin + t);
+                                var size = alongX ? new Vector3(0.5f, 2.97f, 0.34f) : new Vector3(0.34f, 2.97f, 0.5f);
+                                if (!FreeRect(p, size.x * 0.45f, size.z * 0.45f, 0.3f, 2.4f)) continue;
+                                var pil = Box("WallPilaster", root, new Vector3(p.x, y + 1.485f, p.y), size, concrete);
+                                MarkNotWalkable(pil);
+                                pilasters++; made++; Physics.SyncTransforms();
+                            }
+                        }
+                    }
+
+                    // 6) 낮은 천장 구간: 방 한쪽 끝에 천장에서 내려온 두꺼운 덮개 (배관을 감싼 것처럼). 충돌체 없음
+                    if (area >= 50f && rng.Next(100) < 35)
+                    {
+                        float w = 2.4f + (float)rng.NextDouble() * 0.9f;
+                        bool west = rng.Next(2) == 0;
+                        float cx = west ? r.xMin + 0.2f + w * 0.5f : r.xMax - 0.2f - w * 0.5f;
+                        Box("CeilingBulkhead", root, new Vector3(cx, y + 2.97f - 0.3f, center.y), new Vector3(w, 0.6f, r.height - 0.4f), concrete, false);
+                        bulkheads++;
+                    }
+
+                    // 7) 낮은 단상(0.22m): 넓은 방의 한쪽 구석. 위에는 아무것도 놓지 않아 걸어 올라가도 된다
+                    if (area >= 70f && rng.Next(100) < 30)
+                    {
+                        foreach (var p in cand)
+                        {
+                            if (!FreeRect(p, 1.8f, 1.3f, 1.4f, 0.5f)) continue;
+                            var stage = Box("Stage", root, new Vector3(p.x, y + 0.11f, p.y), new Vector3(3.4f, 0.22f, 2.4f), concrete);
+                            platforms++; Physics.SyncTransforms();
+                            break;
+                        }
+                    }
                 }
             }
-            Debug.Log($"[RoomFeatures] 중앙 소품 {centers}개, 기둥 {pillars}개, 칸막이 {partitions}개, 천장 들보 {beams}개");
+            Debug.Log($"[RoomFeatures] 중앙 소품 {centers}개, 기둥 {pillars}개, 칸막이 {partitions}개, 천장 들보 {beams}개, 벽 기둥 {pilasters}개, 낮은 천장 {bulkheads}개, 단상 {platforms}개");
         }
     }
 }
