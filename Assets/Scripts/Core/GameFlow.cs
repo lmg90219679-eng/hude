@@ -64,13 +64,19 @@ namespace Escape.Core
 
         void Update()
         {
+            if (GameSession.Suspended) return;   // 메인 화면에 나가 있는 동안
+
             if (State == GameState.Playing) Elapsed += Time.deltaTime;
 
             var kb = Keyboard.current;
             if (kb == null) return;
 
-            // Esc: 언제든 메인 화면으로 (진행 중인 판은 저장되지 않고 끝난다)
-            if (kb.escapeKey.wasPressedThisFrame) { GoToMenu(); return; }
+            // Esc: 플레이 중이면 판을 멈추고 메인 화면으로 (이어서 하기로 돌아올 수 있다). 끝난 판은 그냥 나간다.
+            if (kb.escapeKey.wasPressedThisFrame)
+            {
+                if (State == GameState.Playing) GameSession.Suspend(); else GoToMenu();
+                return;
+            }
 
             if (State == GameState.Cleared)
             {
@@ -187,6 +193,7 @@ namespace Escape.Core
 
         static void GoToMenu()
         {
+            GameSession.Discard();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene(MenuSceneName);

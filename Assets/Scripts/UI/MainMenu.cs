@@ -12,7 +12,7 @@ namespace Escape.UI
     {
         public const string GameSceneName = "Tower";
 
-        enum Page { Main, Controls, Guide, Settings }
+        enum Page { Main, Start, Controls, Guide, Settings }
 
         static readonly Color Ink = new Color(0.04f, 0.04f, 0.05f);
         static readonly Color Panel = new Color(0.09f, 0.09f, 0.10f, 0.96f);
@@ -27,7 +27,7 @@ namespace Escape.UI
 
         void Start()
         {
-            Time.timeScale = 1f;
+            if (!GameSession.Suspended) Time.timeScale = 1f;   // 멈춰 둔 판이 있으면 시간은 멈춘 채로 둔다
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -91,7 +91,11 @@ namespace Escape.UI
             Fill(new Rect(0, 0, W, 6f), Blood);
 
             var e = Event.current;
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape && page != Page.Main) { page = Page.Main; e.Use(); }
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+            {
+                if (page != Page.Main) { page = Page.Main; e.Use(); }
+                else if (GameSession.Suspended) { GameSession.Resume(); e.Use(); return; }   // 처음 화면에서 Esc: 멈춰 둔 판으로 돌아간다
+            }
 
             float lx = 110f;
             GUI.Label(new Rect(lx, 100, 420, 110), "ESCAPE", title);
@@ -99,7 +103,7 @@ namespace Escape.UI
 
             // 왼쪽 메뉴
             float by = 330f; const float bw = 380f, bh = 70f, gap = 14f;
-            if (MenuButton(new Rect(lx, by, bw, bh), "게임 시작", false)) SceneManager.LoadScene(GameSceneName);
+            if (MenuButton(new Rect(lx, by, bw, bh), "게임 시작", page == Page.Start)) page = Page.Start;
             if (MenuButton(new Rect(lx, by + (bh + gap), bw, bh), "게임 조작", page == Page.Controls)) page = Page.Controls;
             if (MenuButton(new Rect(lx, by + (bh + gap) * 2, bw, bh), "설명", page == Page.Guide)) page = Page.Guide;
             if (MenuButton(new Rect(lx, by + (bh + gap) * 3, bw, bh), "설정", page == Page.Settings)) page = Page.Settings;
@@ -115,7 +119,8 @@ namespace Escape.UI
             {
                 Fill(pr, Panel); Frame(pr, Line);
                 var inner = new Rect(pr.x + 48, pr.y + 36, pr.width - 96, pr.height - 72);
-                if (page == Page.Controls) DrawControls(inner);
+                if (page == Page.Start) DrawStart(inner);
+                else if (page == Page.Controls) DrawControls(inner);
                 else if (page == Page.Guide) DrawGuide(inner);
                 else DrawSettings(inner);
                 GUI.Label(new Rect(pr.x + 48, pr.yMax - 50, 600, 30), "Esc  처음 화면으로", small);
@@ -129,6 +134,37 @@ namespace Escape.UI
 #else
             Application.Quit();
 #endif
+        }
+
+        /// <summary>게임 시작을 누르면 나오는 선택: 처음부터 하기, 이어서 하기.</summary>
+        void DrawStart(Rect r)
+        {
+            GUI.Label(new Rect(r.x, r.y, r.width, 50), "게임 시작", head);
+            float y = r.y + 100f;
+            const float w = 760f, h = 120f;
+
+            if (BigChoice(new Rect(r.x, y, w, h), "처음부터 하기", "1층 시작 방에서 새로 시작한다.", true))
+            {
+                GameSession.Discard();
+                SceneManager.LoadScene(GameSceneName);
+            }
+
+            bool can = GameSession.Suspended;
+            if (BigChoice(new Rect(r.x, y + h + 24f, w, h), "이어서 하기",
+                    can ? "Esc로 나갔던 그 자리, 그 상태로 돌아간다." : "이어서 할 게임이 없다. 게임 중 Esc로 나가면 생긴다.", can))
+                GameSession.Resume();
+        }
+
+        /// <summary>제목과 설명이 있는 큰 선택 버튼. enabled가 false면 눌리지 않는다.</summary>
+        bool BigChoice(Rect r, string label, string desc, bool enabled)
+        {
+            bool hover = enabled && r.Contains(Event.current.mousePosition);
+            Fill(r, hover ? new Color(0.17f, 0.17f, 0.19f) : new Color(0.11f, 0.11f, 0.12f));
+            Frame(r, !enabled ? new Color(0.18f, 0.18f, 0.19f) : hover ? Gold : Line);
+            var t = new GUIStyle(head) { fontSize = 32, normal = { textColor = enabled ? (hover ? Gold : Text) : new Color(0.38f, 0.38f, 0.40f) } };
+            GUI.Label(new Rect(r.x + 24f, r.y + 10f, r.width - 48f, 44f), label, t);
+            GUI.Label(new Rect(r.x + 24f, r.y + 62f, r.width - 48f, 50f), desc, small);
+            return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
         void DrawWelcome(Rect r)
