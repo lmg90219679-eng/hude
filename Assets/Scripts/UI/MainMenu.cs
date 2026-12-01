@@ -143,16 +143,24 @@ namespace Escape.UI
             float y = r.y + 100f;
             const float w = 760f, h = 120f;
 
-            if (BigChoice(new Rect(r.x, y, w, h), "처음부터 하기", "1층 시작 방에서 새로 시작한다.", true))
+            bool warn = GameSession.Suspended || GameSave.Exists;
+            if (BigChoice(new Rect(r.x, y, w, h), "처음부터 하기",
+                    warn ? "1층 시작 방에서 새로 시작한다. 저장된 판은 지워진다." : "1층 시작 방에서 새로 시작한다.", true))
             {
                 GameSession.Discard();
+                GameSave.Delete();
                 SceneManager.LoadScene(GameSceneName);
             }
 
-            bool can = GameSession.Suspended;
+            // 바로 전에 Esc로 나온 판이 메모리에 있으면 그대로 돌아가고, 없으면 저장 파일에서 불러온다
+            string saved = GameSession.Suspended ? "Esc로 나갔던 그 자리, 그 상태로 돌아간다." : GameSave.Summary();
+            bool can = saved != null;
             if (BigChoice(new Rect(r.x, y + h + 24f, w, h), "이어서 하기",
-                    can ? "Esc로 나갔던 그 자리, 그 상태로 돌아간다." : "이어서 할 게임이 없다. 게임 중 Esc로 나가면 생긴다.", can))
-                GameSession.Resume();
+                    can ? saved : "이어서 할 게임이 없다. 게임 중 Esc로 나가면 저장된다.", can))
+            {
+                if (GameSession.Suspended) GameSession.Resume();
+                else GameSave.BeginLoad();
+            }
         }
 
         /// <summary>제목과 설명이 있는 큰 선택 버튼. enabled가 false면 눌리지 않는다.</summary>

@@ -73,6 +73,15 @@ namespace Escape.Player
 
         public void FullRecharge() => battery = maxBattery;
 
+        public float Battery => battery;
+
+        /// <summary>저장한 배터리와 켜짐 상태로 되돌린다.</summary>
+        public void SetState(float batterySeconds, bool on)
+        {
+            battery = Mathf.Clamp(batterySeconds, 0f, maxBattery);
+            SetOn(on && battery > 0f);
+        }
+
         void SetOn(bool on)
         {
             IsOn = on;

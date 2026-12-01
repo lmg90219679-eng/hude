@@ -27,6 +27,13 @@ namespace Escape.Core
         void Awake() => Instance = this;
         void OnDestroy() { if (Instance == this) Instance = null; }
 
+        /// <summary>저장한 판을 불러올 때: 올라간 차단기 수를 되돌린다 (경보 소리 없이). 첫 차단기의 조명 효과만 다시 켠다.</summary>
+        public void RestoreRaised(int raised)
+        {
+            Raised = Mathf.Clamp(raised, 0, LeverCount);
+            if (Raised >= 1) LeverRaised?.Invoke(0);
+        }
+
         /// <summary>차단기를 올려 본다. 올바른 차례면 true, 순서가 틀리면 전부 내리고 false.</summary>
         public bool TryRaise(int index)
         {

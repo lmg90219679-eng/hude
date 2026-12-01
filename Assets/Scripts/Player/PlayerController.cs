@@ -63,6 +63,24 @@ namespace Escape.Player
             verticalVelocity = 0f;
         }
 
+        /// <summary>저장용 상태. 숨는 중이면 숨는 곳 밖(나오는 자리)을 위치로 돌려준다.</summary>
+        public void GetState(out Vector3 position, out float yaw, out float pitchOut, out bool crouching)
+        {
+            position = IsHidden ? hideExitPosition : transform.position;
+            yaw = transform.eulerAngles.y;
+            pitchOut = pitch;
+            crouching = IsCrouching;
+        }
+
+        /// <summary>저장한 자리와 시점으로 되돌린다.</summary>
+        public void SetState(Vector3 position, float yaw, float pitchIn, bool crouching)
+        {
+            Teleport(position, yaw);
+            pitch = Mathf.Clamp(pitchIn, -maxPitch, maxPitch);
+            if (cameraRoot != null) cameraRoot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            IsCrouching = crouching;
+        }
+
         public void EnterHiding(Vector3 hidePosition, Vector3 exitPosition, Quaternion facing, float eyeHeight = -1f)
         {
             if (eyeHeight > 0f && cameraRoot != null)

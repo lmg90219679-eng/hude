@@ -57,6 +57,17 @@ namespace Escape.Interaction
 
         public bool IsLocked => !string.IsNullOrEmpty(lockKeyId) && !unlocked;
         public bool IsOpen => open;
+        public bool IsUnlocked => unlocked;
+        public bool OpenedByChaser => openedByChaser;
+
+        /// <summary>저장한 상태로 바로 맞춘다 (열림, 잠금 해제). 문짝도 그 자리로 옮긴다.</summary>
+        public void RestoreState(bool isOpen, bool isUnlocked, bool byChaser)
+        {
+            open = isOpen; unlocked = isUnlocked; openedByChaser = byChaser && isOpen;
+            closeAt = Time.time + AutoCloseSeconds;
+            slideProgress = open ? 1f : 0f;
+            angle = open ? openAngle : 0f;
+        }
 
         void Awake()
         {

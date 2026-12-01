@@ -352,6 +352,50 @@ namespace Escape.Interaction
             Say($"{TowerLayout.Label(DestFloor)}에 도착했다. 무언가 다가오고 있다...");
         }
 
+        // ---------- 저장과 불러오기 ----------
+
+        public float CabinY => cabin != null ? cabin.position.y : 0f;
+        public bool InTrip => State == ElevatorState.Riding;
+
+        /// <summary>
+        /// 저장용 상태를 안정된 모양으로 정리해서 돌려준다.
+        /// 문이 닫히는 중이면 문이 열린 채로, 이동 중이면 도착해서 문이 열린 것으로 본다 (불러오면 그 자리에서 시작한다).
+        /// 호출 중(Called)과 문 열림(DoorsOpen)은 남은 시간까지 그대로 저장한다.
+        /// </summary>
+        public void GetState(out bool unlocked, out int cabinFloor, out int state, out int dest, out float secondsLeft)
+        {
+            unlocked = Unlocked; cabinFloor = CabinFloor; dest = DestFloor; secondsLeft = 0f;
+            switch (State)
+            {
+                case ElevatorState.Called: state = 1; secondsLeft = CallSecondsLeft; break;
+                case ElevatorState.DoorsOpen: state = 2; secondsLeft = openTimer; break;
+                case ElevatorState.Closing: state = 2; secondsLeft = openSeconds; break;
+                case ElevatorState.Riding: state = 2; cabinFloor = DestFloor; secondsLeft = openSeconds; break;
+                default: state = 0; break;
+            }
+        }
+
+        public void SetState(bool unlocked, int cabinFloor, int state, int dest, float secondsLeft)
+        {
+            Unlocked = unlocked;
+            CabinFloor = Mathf.Clamp(cabinFloor, 0, TowerLayout.Floors - 1);
+            SnapCabinToFloor(CabinFloor);
+            State = ElevatorState.Idle;
+            if (state == 1)
+            {
+                State = ElevatorState.Called;
+                DestFloor = Mathf.Clamp(dest, 0, TowerLayout.Floors - 1);
+                CallSecondsLeft = secondsLeft;
+                noiseTimer = 0f;
+                if (GameAudio.Instance != null) GameAudio.Instance.SetElevatorHum(true);
+            }
+            else if (state == 2)
+            {
+                OpenAt(CabinFloor);
+                openTimer = secondsLeft;
+            }
+        }
+
         // ---------- 유틸 ----------
 
         void SnapCabinToFloor(int floor)

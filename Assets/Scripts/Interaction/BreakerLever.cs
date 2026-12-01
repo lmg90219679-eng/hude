@@ -66,6 +66,14 @@ namespace Escape.Interaction
 
         void OnWrongOrder() => raised = false;
 
+        /// <summary>저장한 상태로 바로 맞춘다.</summary>
+        public void RestoreRaised(bool up)
+        {
+            raised = up;
+            angle = up ? upAngle : downAngle;
+            Apply();
+        }
+
         void Update()
         {
             float target = raised ? upAngle : downAngle;

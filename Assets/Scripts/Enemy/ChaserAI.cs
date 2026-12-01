@@ -341,6 +341,54 @@ namespace Escape.Enemy
             }
         }
 
+        // ---------- 저장과 불러오기 ----------
+
+        public int WaypointIndex => waypointIndex;
+        public float SearchTimeLeft => searchTimer;
+        public Vector3 LastKnownPosition => lastKnownPosition;
+        public float GraceLeft => Mathf.Max(0f, GraceUntil - Time.time);
+
+        /// <summary>
+        /// 저장한 상태로 되돌린다. 쫓던 중이었으면 놓친 것으로 하고 마지막으로 본 자리를 수색한다
+        /// (불러오자마자 코앞에서 잡히는 일을 막는다).
+        /// </summary>
+        public void RestoreState(Vector3 pos, float yaw, State st, int wp, float search, Vector3 last, float graceLeft, bool hunt, bool activeNow)
+        {
+            if (agent == null) agent = GetComponent<NavMeshAgent>();
+            HuntMode = hunt;
+            GraceUntil = Time.time + graceLeft;
+            waypointIndex = wp;
+            lastKnownPosition = last;
+            pendingPortal = null;
+
+            if (!activeNow)
+            {
+                // 꺼져 있던 추적자(먼 층): 자리만 옮겨 둔다. 켜질 때 그 자리에서 순찰을 이어 간다.
+                transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+                return;
+            }
+
+            gameObject.SetActive(true);
+            if (agent.isOnNavMesh) agent.Warp(SnapToNavMesh(pos)); else transform.position = pos;
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            switch (st)
+            {
+                case State.Chase:
+                case State.Search:
+                    EnterSearch(last);
+                    searchTimer = Mathf.Max(search, searchDuration * 0.5f);
+                    break;
+                case State.Investigate:
+                    EnterInvestigate(last);
+                    break;
+                default:
+                    if (waypoints != null && waypoints.Length > 0) waypointIndex = (wp - 1 + waypoints.Length) % waypoints.Length;
+                    EnterPatrol();
+                    break;
+            }
+        }
+
         void UpdateRoam()
         {
             if (pendingPortal != null)

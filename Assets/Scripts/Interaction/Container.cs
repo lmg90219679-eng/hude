@@ -43,6 +43,14 @@ namespace Escape.Interaction
             if (itemAnchor != null) anchorClosed = itemAnchor.localPosition;
         }
 
+        /// <summary>저장한 내용물과 열림 상태로 바로 맞춘다.</summary>
+        public void RestoreState(ItemDrop drop, bool opened)
+        {
+            isOpen = opened;
+            open01 = opened ? 1f : 0f;
+            Fill(drop);
+        }
+
         public void Fill(ItemDrop drop)
         {
             Content = drop;

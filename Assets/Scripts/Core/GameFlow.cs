@@ -57,6 +57,11 @@ namespace Escape.Core
         void OnEnable() => ChaserAI.PlayerCaught += OnCaught;
         void OnDisable() => ChaserAI.PlayerCaught -= OnCaught;
 
+        void OnApplicationQuit()
+        {
+            if (State == GameState.Playing && !GameSession.Suspended) GameSave.Save();   // 창을 닫아도 이어서 할 수 있다
+        }
+
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
@@ -85,9 +90,12 @@ namespace Escape.Core
             }
         }
 
+        public void RestoreElapsed(float seconds) => Elapsed = seconds;
+
         public void Clear()
         {
             if (State != GameState.Playing) return;
+            GameSave.Delete();   // 끝난 판은 이어서 할 수 없다
             State = GameState.Cleared;
             ClearTime = Elapsed;
             LockPlayer();
@@ -97,6 +105,7 @@ namespace Escape.Core
         {
             if (State != GameState.Playing) return;
             State = GameState.Caught;
+            GameSave.Delete();
             chaser = who;
 
             // 평소에는 꺼 둔 얼굴 조명을 잡힌 순간에만 켠다 (평소에 켜 두면 어둠 속에서 위치가 드러난다)

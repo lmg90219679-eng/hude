@@ -28,6 +28,8 @@ namespace Escape.Core
             if (Suspended) return;
             var scene = SceneManager.GetActiveScene();
 
+            GameSave.Save();   // 껐다 켜도 이어서 할 수 있게 파일로도 남긴다
+
             turnedOff.Clear();
             foreach (var root in scene.GetRootGameObjects())
             {

@@ -147,6 +147,23 @@ namespace Escape.Items
         static bool Matches(ItemType a, ItemType b, ItemType x, ItemType y) =>
             (a == x && b == y) || (a == y && b == x);
 
+        /// <summary>저장용: 가진 아이템(종류, 개수)과 방 열쇠.</summary>
+        public void Export(List<int> types, List<int> counts, List<string> keys)
+        {
+            foreach (var kv in items)
+                if (kv.Value > 0) { types.Add((int)kv.Key); counts.Add(kv.Value); }
+            keys.AddRange(roomKeys);
+        }
+
+        /// <summary>저장한 소지품으로 통째로 바꾼다 (알림 소리 없이).</summary>
+        public void Import(List<int> types, List<int> counts, List<string> keys)
+        {
+            items.Clear(); roomKeys.Clear();
+            for (int i = 0; i < types.Count && i < counts.Count; i++) items[(ItemType)types[i]] = counts[i];
+            foreach (var k in keys) roomKeys.Add(k);
+            Changed?.Invoke();
+        }
+
         public IEnumerable<ItemType> Owned()
         {
             yield return ItemType.Flashlight;

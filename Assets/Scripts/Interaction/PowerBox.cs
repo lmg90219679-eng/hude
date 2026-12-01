@@ -9,6 +9,17 @@ namespace Escape.Interaction
         [SerializeField] Light[] lightsToEnable;
         bool restored;
 
+        public bool Restored => restored;
+
+        /// <summary>저장한 판을 불러올 때: 이미 복구한 전원함이면 조명을 켠다.</summary>
+        public void RestoreState(bool done)
+        {
+            restored = done;
+            if (!done) return;
+            foreach (var l in lightsToEnable)
+                if (l != null) l.enabled = true;
+        }
+
         public string GetPrompt(Interactor who)
         {
             if (restored) return null;

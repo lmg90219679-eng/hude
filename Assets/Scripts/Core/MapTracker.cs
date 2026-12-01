@@ -36,6 +36,23 @@ namespace Escape.Core
             if (CurrentRoom >= 0) visited[CurrentFloor, CurrentRoom] = true;
         }
 
+        /// <summary>저장용: 가 본 방을 0/1 문자열로.</summary>
+        public string Export()
+        {
+            var sb = new System.Text.StringBuilder(TowerLayout.Floors * TowerLayout.RoomsPerFloor);
+            for (int f = 0; f < TowerLayout.Floors; f++)
+                for (int r = 0; r < TowerLayout.RoomsPerFloor; r++) sb.Append(visited[f, r] ? '1' : '0');
+            return sb.ToString();
+        }
+
+        public void Import(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.Length != TowerLayout.Floors * TowerLayout.RoomsPerFloor) return;
+            int i = 0;
+            for (int f = 0; f < TowerLayout.Floors; f++)
+                for (int r = 0; r < TowerLayout.RoomsPerFloor; r++) visited[f, r] = s[i++] == '1';
+        }
+
         public bool Visited(int floor, int room) => visited[floor, room];
 
         /// <summary>그 층의 방을 하나라도 지나가 봤는가 (엘리베이터는 탐험한 층만 갈 수 있다).</summary>
