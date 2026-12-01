@@ -69,6 +69,9 @@ namespace Escape.Core
             var kb = Keyboard.current;
             if (kb == null) return;
 
+            // Esc: 언제든 메인 화면으로 (진행 중인 판은 저장되지 않고 끝난다)
+            if (kb.escapeKey.wasPressedThisFrame) { GoToMenu(); return; }
+
             if (State == GameState.Cleared)
             {
                 if (kb.rKey.wasPressedThisFrame) Reload();
