@@ -105,6 +105,10 @@
   2. Artifact 문서 https://claude.ai/artifact/A6YvkrpgZjnsuFb96kK58m (원본: 스크래치패드 `escape_architecture.html`, 없으면 `action: read`로 받아 같은 URL에 다시 게시한다)
 - 클래스 이름만 바뀌거나 내부 구현만 달라진 경우는 고치지 않는다.
 
+## 제작 파이프라인과 마무리 순서
+- 모델: Varco 3D로 생성 → Blender에서 평가와 폴리곤 최적화(현재 Varco 출력은 4만 폴리곤 안팎, 방 340개에 많이 놓이므로 줄인다) → Unity에 가져와 `PropSpecs`·`RoomThemes`에 연결.
+- Unity 빌드 제출은 맨 나중. 그 전에 그래픽 데이터 적용, 라이트 세팅, 후처리(포스트 프로세스), 사운드(BGM, SFX)를 적용한다.
+
 ## 작업 방식
 - 스크립트는 `Assets/Scripts/` 아래에 두고, 입력은 Input System 패키지를 사용한다
 - 코드 수정 후 Unity 컴파일 오류가 없는지 확인한다
