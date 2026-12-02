@@ -126,6 +126,12 @@ namespace Escape.EditorTools
             { "CrackedMirror", new PropSpec(1.9f,  0.9f) },
             { "Statue",        new PropSpec(1.8f,  0.8f) },
             { "Confessional",  new PropSpec(2.3f,  1.4f) },
+            { "ShroudedGurney", new PropSpec(1.0f, 2.0f) },
+            { "WetFloorSign",  new PropSpec(0.7f,  0.5f) },
+            { "PayPhone",      new PropSpec(1.5f,  0.5f) },
+            { "WeighingScale", new PropSpec(1.6f,  0.7f) },
+            { "PrivacyCurtain", new PropSpec(1.8f, 1.4f) },
+            { "BareBedFrame",  new PropSpec(0.85f, 1.9f) },
         };
 
         static readonly string[] WideAnchors = { "NW", "NE", "SW", "SE", "NM", "SM" };
@@ -246,14 +252,14 @@ namespace Escape.EditorTools
                 else if (scene < 55)
                 {
                     // 비스듬히 세워 둔 이동 침대 (한쪽만 막는다)
-                    Add("Gurney", cx, wz + (south ? 0.15f : -0.15f), Face(south) + 90f + J() * 22f, 0f, true);
+                    Add(rng.Next(100) < 55 ? "ShroudedGurney" : "Gurney", cx, wz + (south ? 0.15f : -0.15f), Face(south) + 90f + J() * 22f, 0f, true);
                     if (rng.Next(3) == 0) Add("IVStand", cx + 1.5f, wz, Face(south) + J() * 30f);
                     cx += 8f + (float)rng.NextDouble() * 4f;
                 }
                 else if (scene < 67)
                 {
                     // 홀로 선 링거대 (가끔 쓰러진 것 하나 더)
-                    Add("IVStand", cx, zC + J() * 0.5f, J() * 180f);
+                    Add(rng.Next(100) < 35 ? "WetFloorSign" : "IVStand", cx, zC + J() * 0.5f, J() * 180f);
                     if (rng.Next(2) == 0) Add("IVStand", cx + 2.4f + J() * 0.6f, zC + J() * 0.7f, J() * 180f, rng.Next(2) == 0 ? 88f : -88f);
                     cx += 9f + (float)rng.NextDouble() * 5f;
                 }
@@ -274,7 +280,7 @@ namespace Escape.EditorTools
                 else if (scene < 93)
                 {
                     // 소화기·정수기·부서진 의자: 평범하게 한 점
-                    string[] one = { "FireExtinguisher", "WaterCooler", "BrokenChair", "Crutches", "MopBucket", "OxygenTank" };
+                    string[] one = { "FireExtinguisher", "WaterCooler", "BrokenChair", "Crutches", "MopBucket", "OxygenTank", "PayPhone", "WeighingScale", "PrivacyCurtain", "BareBedFrame", "PayPhone", "PrivacyCurtain" };
                     Add(one[rng.Next(one.Length)], cx, wz, Face(south) + J() * 25f, rng.Next(4) == 0 ? 90f : 0f);
                     cx += 5f + (float)rng.NextDouble() * 4f;
                 }
@@ -346,12 +352,14 @@ namespace Escape.EditorTools
         /// <summary>복도 소품 하나를 놓는다. 복도 폭(걷는 길)을 침범하면 90도 돌려 본다.</summary>
         static bool PlaceCorridorProp(Transform root, int floor, CorridorProp cp)
         {
-            int before = root.childCount;
+            // 숨는 곳 출구 앞을 막지 않는다
+            foreach (var e in earlyHideExits)
+                if (Mathf.Abs(e.y - cp.pos.y) < 2f && Vector2.Distance(new Vector2(e.x, e.z), new Vector2(cp.pos.x, cp.pos.z)) < 1.8f) return false;
             if (!PlacePropAt(root, floor, cp.model, cp.pos, cp.yaw, null, cp.tilt)) return false;
             var holder = root.GetChild(root.childCount - 1);
             Physics.SyncTransforms();
             var bc = holder.GetComponent<BoxCollider>();
-            if (bc != null && cp.lane)
+            if (bc != null)
             {
                 // 걷는 방향(x)이 아닌 가로(z) 폭이 1.5m를 넘으면 눕혀 놓은 방향이 틀린 것이다: 90도 돌려 다시 놓는다
                 if (bc.bounds.size.z > 1.5f)
@@ -471,6 +479,7 @@ namespace Escape.EditorTools
             var exit = new GameObject("ExitPoint").transform;
             exit.SetParent(holder);
             exit.position = new Vector3(holder.position.x, floorY + 0.1f, holder.position.z) + fwd * 1.9f;
+            earlyHideExits.Add(exit.position);
 
             var spot = holder.gameObject.AddComponent<HidingSpot>();
             var so = new SerializedObject(spot);
@@ -495,6 +504,7 @@ namespace Escape.EditorTools
             var exit = new GameObject("ExitPoint").transform;
             exit.SetParent(holder);
             exit.position = new Vector3(holder.position.x + towardCenterX * 1.9f, floorY + 0.1f, hide.position.z);
+            earlyHideExits.Add(exit.position);
 
             var spot = holder.gameObject.AddComponent<HidingSpot>();
             var so = new SerializedObject(spot);

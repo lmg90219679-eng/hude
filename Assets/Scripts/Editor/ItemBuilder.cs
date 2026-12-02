@@ -190,11 +190,22 @@ namespace Escape.EditorTools
                 if (hs == null) continue;   // 앞에서 치운 소품의 숨는 곳
                 var ex = hs.transform.Find("ExitPoint"); if (ex == null) continue;
                 var zone = new Bounds(ex.position + Vector3.up * 1f, new Vector3(0.9f, 2f, 0.9f));
+
+                // 출구 둘레를 더 단단한 가구(서랍장·옷장·침대)가 막으면 숨는 곳 소품 쪽을 치운다
+                var owner = entries.FirstOrDefault(o => !gone.Contains(o) && o.t == hs.transform);
+                if (owner != null && hp != null && owner.t.parent == hp.transform)   // 병원 소품(옷장·침대 포함)이 주인일 때만
+                {
+                    var wide = zone; wide.Expand(new Vector3(0.7f, 0f, 0.7f));
+                    bool blockedByFurniture = Physics.OverlapBox(wide.center, wide.extents).Any(c => !c.transform.IsChildOf(owner.t)
+                        && (c.GetComponentInParent<Escape.Interaction.Container>() != null || c.name == "Locker"));
+                    if (blockedByFurniture) { Kill(owner); exitRemoved++; continue; }
+                }
                 foreach (var e in entries)
                 {
                     if (gone.Contains(e) || e.t == null || e.t == hs.transform || e.t.IsChildOf(hs.transform)) continue;
                     var z = zone;
-                    if (e.priority == 1) z.Expand(new Vector3(0.9f, 0f, 0.9f));   // 잡동사니는 출구 둘레를 더 넉넉히 비운다 (걸어 나올 폭)
+                    if (e.priority == 1) z.Expand(new Vector3(0.9f, 0f, 0.9f));
+                    else if (e.priority == 2) z.Expand(new Vector3(0.7f, 0f, 0.7f));   // 일반 소품도 출구 둘레를 비운다 (길찾기 반경 때문)   // 잡동사니는 출구 둘레를 더 넉넉히 비운다 (걸어 나올 폭)
                     if (z.Intersects(e.b)) { Kill(e); exitRemoved++; }
                 }
             }
