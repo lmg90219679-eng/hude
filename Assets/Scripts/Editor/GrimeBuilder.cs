@@ -12,7 +12,7 @@ namespace Escape.EditorTools
     /// </summary>
     public static partial class Week1SceneBuilder
     {
-        enum GrimeKind { Mud, Slime, Streak, Rust }
+        enum GrimeKind { Mud, Slime, Streak, Rust, Moss }
 
         static readonly Dictionary<GrimeKind, Material> grimeMats = new Dictionary<GrimeKind, Material>();
 
@@ -63,9 +63,10 @@ namespace Escape.EditorTools
             switch (kind)
             {
                 case GrimeKind.Mud: a = new Color(0.12f, 0.08f, 0.05f); b = new Color(0.22f, 0.15f, 0.09f); break;
-                case GrimeKind.Slime: a = new Color(0.16f, 0.2f, 0.05f); b = new Color(0.35f, 0.4f, 0.1f); break;
+                case GrimeKind.Slime: a = new Color(0.07f, 0.05f, 0.04f); b = new Color(0.17f, 0.12f, 0.09f); break;
+                case GrimeKind.Moss: a = new Color(0.13f, 0.2f, 0.07f); b = new Color(0.32f, 0.42f, 0.15f); break;
                 case GrimeKind.Rust: a = new Color(0.2f, 0.08f, 0.04f); b = new Color(0.42f, 0.2f, 0.08f); break;
-                default: a = new Color(0.1f, 0.12f, 0.04f); b = new Color(0.3f, 0.32f, 0.1f); break;
+                default: a = new Color(0.08f, 0.06f, 0.05f); b = new Color(0.2f, 0.14f, 0.1f); break;
             }
 
             if (kind == GrimeKind.Streak)
@@ -122,7 +123,8 @@ namespace Escape.EditorTools
                         float edge = 0.5f + 0.28f * (Mathf.PerlinNoise(Mathf.Cos(th) * 1.4f + seed, Mathf.Sin(th) * 1.4f + seed) - 0.5f) * 2f
                                          + 0.07f * (Mathf.PerlinNoise(Mathf.Cos(th) * 5f + seed, Mathf.Sin(th) * 5f + seed) - 0.5f) * 2f;
                         float al = r < edge ? 1f : 0f;
-                        foreach (var d in drops) if ((new Vector2(u, v) - d.p).sqrMagnitude < d.r * d.r) al = 1f;
+                        if (kind == GrimeKind.Moss) al = (r < edge * 1.05f && Mathf.PerlinNoise(u * 14f + seed, v * 14f + seed) > 0.28f + r * 0.35f) ? 1f : 0f;   // 보송보송 얼룩덜룩한 이끼
+                        if (kind != GrimeKind.Moss) foreach (var d in drops) if ((new Vector2(u, v) - d.p).sqrMagnitude < d.r * d.r) al = 1f;
                         // 안쪽에 구멍(마른 자리) 몇 군데
                         if (r < edge * 0.8f && Mathf.PerlinNoise(u * 4f + seed, v * 4f + seed) > 0.8f) al = 0f;
                         float n = Mathf.PerlinNoise(u * 3f + seed, v * 3f + seed);
@@ -187,6 +189,27 @@ namespace Escape.EditorTools
                 GrimeQuad(grime, "Streak", pos, Quaternion.Euler(0f, southWall ? 180f : 0f, 0f), new Vector2(w, h), k);
             }
 
+            // 이끼: 바닥이 아니라 벽 윗부분과 천장에 낀다
+            void WallMoss(Rect rr, int count)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    bool south = R() < 0.5;
+                    float x = Rf(rr.xMin + 1f, rr.xMax - 1f), z = south ? rr.yMin : rr.yMax;
+                    if (doors.Any(d => Vector2.Distance(d, new Vector2(x, z)) < 1.5f)) continue;
+                    float w = Rf(1.0f, 2.8f), h = Rf(0.6f, 1.6f);
+                    GrimeQuad(grime, "WallMoss", new Vector3(x, y + 2.9f - h * 0.5f - Rf(0f, 0.3f), z + (south ? 0.17f : -0.17f)), Quaternion.Euler(0f, south ? 180f : 0f, Rf(-6f, 6f)), new Vector2(w, h), GrimeKind.Moss);
+                }
+            }
+            void CeilMoss(Rect rr, int count)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    float sz = Rf(1.2f, 3.0f);
+                    GrimeQuad(grime, "CeilMoss", new Vector3(Rf(rr.xMin + 0.8f, rr.xMax - 0.8f), y + 2.94f - (i % 5) * 0.0007f, Rf(rr.yMin + 0.8f, rr.yMax - 0.8f)), Quaternion.Euler(-90f, Rf(0f, 360f), 0f), new Vector2(sz, sz * Rf(0.7f, 1f)), GrimeKind.Moss);
+                }
+            }
+
             for (int room = 0; room < TowerLayout.RoomsPerFloor; room++)
             {
                 if (TowerLayout.IsVoidRoom(room)) continue;
@@ -197,6 +220,8 @@ namespace Escape.EditorTools
                 {
                     if (r.width < 6f) continue;
                     float zc = r.center.y;
+                    WallMoss(r, Mathf.RoundToInt(r.width / 9f));
+                    CeilMoss(r, Mathf.RoundToInt(r.width / 14f));
                     for (float x = r.xMin + Rf(1f, 4f); x < r.xMax - 1f; x += Rf(3.5f, 8f))
                     {
                         double roll = R();
@@ -230,6 +255,8 @@ namespace Escape.EditorTools
                     float s = Rf(0.9f, 2.4f);
                     GrimeQuad(grime, "Puddle", new Vector3(Rf(r.xMin + 1f, r.xMax - 1f), FloorY(), Rf(r.yMin + 1f, r.yMax - 1f)), Quaternion.Euler(0f, Rf(0f, 360f), 0f) * floorRot, new Vector2(s, s * Rf(0.7f, 1f)), Puddle());
                 }
+                WallMoss(r, 1 + (int)(area / 45f));
+                CeilMoss(r, (int)(area / 35f));
                 int streaks = R() < 0.5 ? 1 + (R() < 0.4 ? 1 : 0) : 0;
                 for (int i = 0; i < streaks; i++)
                 {
