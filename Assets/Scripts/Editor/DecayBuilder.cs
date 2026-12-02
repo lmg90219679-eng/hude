@@ -71,9 +71,15 @@ namespace Escape.EditorTools
 
         static Material RustMaterial()
         {
-            var m = GetOrCreateMat("RustPipe", new Color(0.3f, 0.17f, 0.1f));
-            m.SetFloat("_Metallic", 0.5f);
-            m.SetFloat("_Smoothness", 0.3f);
+            // 어둠 속에서도 손전등이 닿으면 윤곽이 보이게 예전보다 밝고 불그스름한 쇠 색, 약간 번들거리게
+            var m = GetOrCreateMat("RustPipe", new Color(0.5f, 0.28f, 0.16f));
+            m.SetColor("_BaseColor", new Color(0.5f, 0.28f, 0.16f));
+            m.SetColor("_BaseColor", new Color(0.44f, 0.22f, 0.12f));
+            m.SetFloat("_Metallic", 0.2f);
+            m.SetFloat("_Smoothness", 0.35f);
+            m.SetFloat("_EnvironmentReflections", 0f);
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            EditorUtility.SetDirty(m);
             return m;
         }
 
@@ -108,16 +114,37 @@ namespace Escape.EditorTools
                 {
                     if (r.width < 6f) continue;   // 짧은 연결 복도(세로)는 건너뛴다
                     float x0 = r.xMin + 0.2f, x1 = r.xMax - 0.2f;
-                    Pipe(root, new Vector3(x0, y + 2.8f, r.yMin + 0.6f), new Vector3(x1, y + 2.8f, r.yMin + 0.6f), 0.13f, rust);
-                    Pipe(root, new Vector3(x0, y + 2.72f, r.yMax - 0.6f), new Vector3(x1, y + 2.72f, r.yMax - 0.6f), 0.1f, rust);
-                    Pipe(root, new Vector3(x0, y + 2.86f, r.yMin + 1.1f), new Vector3(x1, y + 2.86f, r.yMin + 1.1f), 0.07f, rust);
+                    // 더 굵게 (복도 위에서 한눈에 보이도록), 이음매 고리를 일정 간격으로
+                    Pipe(root, new Vector3(x0, y + 2.76f, r.yMin + 0.6f), new Vector3(x1, y + 2.76f, r.yMin + 0.6f), 0.22f, rust);
+                    Pipe(root, new Vector3(x0, y + 2.68f, r.yMax - 0.6f), new Vector3(x1, y + 2.68f, r.yMax - 0.6f), 0.17f, rust);
+                    Pipe(root, new Vector3(x0, y + 2.84f, r.yMin + 1.15f), new Vector3(x1, y + 2.84f, r.yMin + 1.15f), 0.1f, rust);
+                    for (float cx = x0 + 1.5f + (float)rng.NextDouble() * 2f; cx < x1 - 0.5f; cx += 3.6f + (float)rng.NextDouble() * 1.4f)
+                    {
+                        PipeCollar(root, new Vector3(cx, y + 2.76f, r.yMin + 0.6f), 0.22f, rust);
+                        PipeCollar(root, new Vector3(cx + 1.3f, y + 2.68f, r.yMax - 0.6f), 0.17f, rust);
+                    }
                     continue;
                 }
                 if (TowerLayout.IsVoidRoom(room)) continue;
                 if (rng.NextDouble() < 0.4) continue;
                 float z = rng.NextDouble() < 0.5 ? r.yMin + 0.5f : r.yMax - 0.5f;
-                Pipe(root, new Vector3(r.xMin + 0.3f, y + 2.78f, z), new Vector3(r.xMax - 0.3f, y + 2.78f, z), 0.1f, rust);
+                Pipe(root, new Vector3(r.xMin + 0.3f, y + 2.78f, z), new Vector3(r.xMax - 0.3f, y + 2.78f, z), 0.14f, rust);
             }
+
+            BuildGrime(root, floor);
+        }
+
+        /// <summary>배관 이음매 고리 (짧고 굵은 원통). 배관이 밋밋한 막대로 보이지 않게 한다.</summary>
+        static void PipeCollar(Transform parent, Vector3 center, float pipeDiameter, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "PipeCollar";
+            go.transform.SetParent(parent);
+            go.transform.position = center;
+            go.transform.rotation = Quaternion.Euler(0f, 0f, 90f);   // 복도 방향(x)으로 눕힌다
+            go.transform.localScale = new Vector3(pipeDiameter * 1.45f, 0.09f, pipeDiameter * 1.45f);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
         }
 
         static void Pipe(Transform parent, Vector3 a, Vector3 b, float diameter, Material mat)
