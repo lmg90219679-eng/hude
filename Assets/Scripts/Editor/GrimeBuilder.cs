@@ -54,10 +54,20 @@ namespace Escape.EditorTools
         /// <summary>256x256 RGBA 얼룩 텍스처를 만들어 PNG로 저장한다. 알파가 모양이다.</summary>
         static void WriteGrimeTexture(GrimeKind kind, string path)
         {
-            const int N = 256;
+            const int N = 512;
             var px = new Color[N * N];
             var rng = new System.Random(77 + (int)kind * 13);
             float seed = (float)rng.NextDouble() * 100f;
+
+            // 실제 질감 사진에서 색을 따온다 (단색 얼룩이 밋밋해 보이던 문제): 진흙·진액은 흙빛 바닥, 이끼는 이끼 사진
+            Texture2D src = null;
+            string srcName = kind == GrimeKind.Moss ? "MossSource.png" : (kind == GrimeKind.Rust ? null : "FloorMoss.png");
+            if (srcName != null)
+            {
+                src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                src.LoadImage(System.IO.File.ReadAllBytes($"{DecayTexDir}/{srcName}"));
+            }
+            Color Src(float u, float v, float scale) => src.GetPixelBilinear(Mathf.Repeat(u * scale + seed, 1f), Mathf.Repeat(v * scale + seed * 0.37f, 1f));
 
             Color a, b;   // 얼룩의 두 색 (바깥과 안쪽)
             switch (kind)
@@ -97,6 +107,7 @@ namespace Escape.EditorTools
                         if (fromTop < 10f) al = Mathf.Max(al, Mathf.PerlinNoise(x * 0.07f + seed, 3f) > 0.35f ? 1f : 0f);
                         float n = Mathf.PerlinNoise(x * 0.05f + seed, y * 0.05f);
                         var c = Color.Lerp(a, b, n * 0.8f + (1f - fromTop / N) * 0.15f);
+                        if (src != null) { var t = Src(x / (float)N, y / (float)N, 1.5f); c = Color.Lerp(c, t * 0.5f, 0.6f); }
                         c.a = al;
                         px[y * N + x] = c;
                     }
@@ -128,7 +139,25 @@ namespace Escape.EditorTools
                         // 안쪽에 구멍(마른 자리) 몇 군데
                         if (r < edge * 0.8f && Mathf.PerlinNoise(u * 4f + seed, v * 4f + seed) > 0.8f) al = 0f;
                         float n = Mathf.PerlinNoise(u * 3f + seed, v * 3f + seed);
-                        var c = Color.Lerp(a, b, Mathf.Clamp01(n * 1.2f - 0.1f + (1f - r / Mathf.Max(0.01f, edge)) * 0.35f));
+                        float depth = Mathf.Clamp01((1f - r / Mathf.Max(0.01f, edge)) * 2.2f);   // 가장자리 0, 안쪽 1
+                        var c = Color.Lerp(a, b, Mathf.Clamp01(n * 1.2f - 0.1f + depth * 0.35f));
+                        if (src != null)
+                        {
+                            var t = Src(u * 0.5f + 0.5f, v * 0.5f + 0.5f, 1.6f);
+                            if (kind == GrimeKind.Moss)
+                            {
+                                // 사진 이끼색을 그대로 쓰고 가장자리는 어둡게, 군데군데 밝은 끝
+                                c = t * (0.75f + 0.5f * n) * Mathf.Lerp(0.55f, 1f, depth);
+                                c.r *= 1.05f; c.g *= 1.1f;
+                            }
+                            else
+                            {
+                                // 진흙·진액: 흙 질감 + 가장자리에 마른 테두리(어두움) + 안쪽이 젖어 더 검다
+                                float k = kind == GrimeKind.Slime ? 0.32f : 0.62f;
+                                c = t * Mathf.Lerp(k * 1.25f, k * 0.7f, depth) * (0.8f + 0.5f * n);
+                            }
+                            c.a = 1f;
+                        }
                         c.a = al;
                         px[y * N + x] = c;
                     }
