@@ -207,8 +207,8 @@ namespace Escape.EditorTools
             cam.transform.SetParent(camRoot, false);
             var camera = cam.AddComponent<Camera>();
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 80f;
-            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.farClipPlane = 320f;   // 창밖 숲과 지평선까지
+            camera.clearFlags = CameraClearFlags.Skybox;   // 창밖 밤하늘
             camera.backgroundColor = Color.black;
             cam.AddComponent<AudioListener>();
             cam.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;

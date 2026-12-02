@@ -125,6 +125,7 @@ namespace Escape.EditorTools
             for (int f = 0; f < TowerLayout.Floors; f++) BuildFurniture(map.transform, f);
             BuildHospitalRooms(map.transform);
             BuildDecayProps(map.transform);
+            BuildOutdoors();
             BuildClutter(map.transform);
             BuildRoomFeatures(map.transform);
             ResolveLayout(map.transform);
@@ -263,6 +264,13 @@ namespace Escape.EditorTools
                 if (gapStart > cursor + 0.01f) WallPiece(root, y, vertical, line, cursor, gapStart);
                 cursor = gapEnd;
 
+                if (IsWindowGap(g.w))
+                {
+                    // 창 구멍: 아래 턱과 위 윗머리만 벽으로 채운다
+                    WindowWallBand(root, y, vertical, line, g.c, g.w, 0f, WindowSill);
+                    WindowWallBand(root, y, vertical, line, g.c, g.w, WindowTop, WallHeight);
+                    continue;
+                }
                 if (g.w > 2.5f) continue;   // 복도 이음매는 넓게 뚫려 있다
                 var lintel = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 lintel.name = "Wall";
@@ -358,6 +366,9 @@ namespace Escape.EditorTools
                     floor = floor, roomA = TowerLayout.ExitRoom, roomB = TowerLayout.ExitRoom, treeOrder = -1,
                 });
             }
+
+            // 바깥벽 창 구멍
+            AddWindowGaps(floor, AddGap);
 
             // 방 사이 통로: 문 또는 뚫린 이음매
             for (int e = 0; e < Edges.Count; e++)

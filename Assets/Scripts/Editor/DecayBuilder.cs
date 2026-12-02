@@ -71,12 +71,11 @@ namespace Escape.EditorTools
 
         static Material RustMaterial()
         {
-            // 어둠 속에서도 손전등이 닿으면 윤곽이 보이게 예전보다 밝고 불그스름한 쇠 색, 약간 번들거리게
-            var m = GetOrCreateMat("RustPipe", new Color(0.5f, 0.28f, 0.16f));
-            m.SetColor("_BaseColor", new Color(0.5f, 0.28f, 0.16f));
-            m.SetColor("_BaseColor", new Color(0.44f, 0.22f, 0.12f));
-            m.SetFloat("_Metallic", 0.2f);
-            m.SetFloat("_Smoothness", 0.35f);
+            // 갈색 대신 복도 벽·천장(푸른 회색 콘크리트)에 어울리는 어두운 청회색 강철 색. 손전등이 닿으면 윤곽이 보일 만큼은 밝게
+            var m = GetOrCreateMat("RustPipe", new Color(0.24f, 0.27f, 0.3f));
+            m.SetColor("_BaseColor", new Color(0.24f, 0.27f, 0.3f));
+            m.SetFloat("_Metallic", 0.35f);
+            m.SetFloat("_Smoothness", 0.4f);
             m.SetFloat("_EnvironmentReflections", 0f);
             m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             EditorUtility.SetDirty(m);
@@ -274,72 +273,6 @@ namespace Escape.EditorTools
 
             int windows = BuildWindows(root);
             Debug.Log($"[DecayBuilder] 잔해 {piles}, 형광등 {lights}, 천장 패널 {panels}, 창 {windows}");
-        }
-
-        /// <summary>바깥벽에 깨진 창. 차가운 푸른 빛이 방 안으로 조금 새어 든다 (지상층만).</summary>
-        static int BuildWindows(Transform root)
-        {
-            if (!HasTex("WindowBroken.png")) return 0;
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{DecayTexDir}/WindowBroken.png");
-            var mat = GetOrCreateMat("WindowBroken", Color.white);
-            mat.SetTexture("_BaseMap", tex);
-            mat.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.85f));
-            mat.EnableKeyword("_EMISSION");
-            mat.SetTexture("_EmissionMap", tex);
-            mat.SetColor("_EmissionColor", new Color(0.22f, 0.26f, 0.34f));   // 1을 넘기면 후처리에서 색이 틀어진다
-            mat.SetFloat("_Smoothness", 0.3f);
-            EditorUtility.SetDirty(mat);
-
-            // 바깥벽에 닿은 방마다 창을 낸다. 문(정문, 승강기, 전기실) 자리는 피한다.
-            var spots = new List<(int room, char wall, float at)>();
-            for (int room = 0; room < TowerLayout.RoomsPerFloor; room++)
-            {
-                if (TowerLayout.IsCorridorRoom(room) || TowerLayout.IsVoidRoom(room)) continue;
-                Rect r = TowerLayout.RoomRect(room);
-                if (r.yMin <= 0.01f)
-                    foreach (float t in new[] { 0.25f, 0.75f }) if (!(room == TowerLayout.ExitRoom && Mathf.Abs(r.xMin + r.width * t - r.center.x) < 2.6f)) spots.Add((room, 'S', r.xMin + r.width * t));
-                if (r.yMax >= TowerLayout.SpanZ - 0.01f)
-                    foreach (float t in new[] { 0.25f, 0.75f }) if (!(room == TowerLayout.StartRoom && Mathf.Abs(r.xMin + r.width * t - r.center.x) < 2.6f)) spots.Add((room, 'N', r.xMin + r.width * t));
-                if (r.xMin <= 0.01f) spots.Add((room, 'W', r.center.y + (room == 0 ? 3.2f : 0f)));   // 3층 전기실 문(z=4) 자리를 피한다
-                if (r.xMax >= TowerLayout.SpanX - 0.01f) spots.Add((room, 'E', r.center.y));
-            }
-            int count = 0;
-            for (int f = TowerLayout.GroundFloor; f < TowerLayout.Floors; f++)
-            {
-                float y = TowerLayout.FloorY(f);
-                foreach (var s in spots)
-                {
-                    if (!RoomThemes.Get(f, s.room).windowed) continue;
-                    Vector3 p; Quaternion rot;
-                    const float inset = 0.17f;
-                    switch (s.wall)
-                    {
-                        case 'S': p = new Vector3(s.at, y + 1.7f, inset); rot = Quaternion.Euler(0, 0, 0); break;
-                        case 'N': p = new Vector3(s.at, y + 1.7f, TowerLayout.SpanZ - inset); rot = Quaternion.Euler(0, 180, 0); break;
-                        case 'W': p = new Vector3(inset, y + 1.7f, s.at); rot = Quaternion.Euler(0, 90, 0); break;
-                        default: p = new Vector3(TowerLayout.SpanX - inset, y + 1.7f, s.at); rot = Quaternion.Euler(0, 270, 0); break;
-                    }
-                    var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    q.name = "Window";
-                    q.transform.SetParent(root);
-                    q.transform.position = p;
-                    q.transform.rotation = rot * Quaternion.Euler(0, 180, 0);   // 쿼드는 -z를 향해 보이므로, 방 안쪽을 보게 돌린다
-                    q.transform.localScale = new Vector3(1.3f, 1.75f, 1f);
-                    q.GetComponent<Renderer>().sharedMaterial = mat;
-                    Object.DestroyImmediate(q.GetComponent<Collider>());
-
-                    var lg = new GameObject("Moonlight").AddComponent<Light>();
-                    lg.transform.SetParent(q.transform.parent);
-                    lg.transform.position = p + rot * new Vector3(0, -0.2f, 1.0f);
-                    lg.type = LightType.Point;
-                    lg.range = 7f;
-                    lg.intensity = 0.8f;
-                    lg.color = new Color(0.55f, 0.7f, 1f);
-                    lg.shadows = LightShadows.None;
-                    count++;
-                }
-            }
-            return count;
         }
     }
 }

@@ -218,6 +218,21 @@ namespace Escape.EditorTools
             foreach (var d in doorRequests.Where(d => d.floor == floor)) doors.Add(new Vector2(d.center.x, d.center.z));
             foreach (var e in Edges) doors.Add(new Vector2(e.x, e.z));
 
+            // 창 자리: 벽 얼룩이 창을 가리지 않게 피한다
+            var windowsAt = new List<Vector2>();
+            foreach (var ws in WindowSpotList())
+            {
+                if (floor < TowerLayout.GroundFloor || !RoomThemes.Get(floor, ws.room).windowed) continue;
+                switch (ws.wall)
+                {
+                    case 'S': windowsAt.Add(new Vector2(ws.at, 0f)); break;
+                    case 'N': windowsAt.Add(new Vector2(ws.at, TowerLayout.SpanZ)); break;
+                    case 'W': windowsAt.Add(new Vector2(0f, ws.at)); break;
+                    default: windowsAt.Add(new Vector2(TowerLayout.SpanX, ws.at)); break;
+                }
+            }
+            bool NearWindow(float x, float z, float halfW) => windowsAt.Any(wp => Mathf.Abs(wp.x - x) < halfW + 0.9f && Mathf.Abs(wp.y - z) < halfW + 0.9f);
+
             int layer = 0;   // 겹친 얼룩이 깜박이지 않게 높이를 조금씩 다르게
             float FloorY() { layer = (layer + 1) % 40; return y + 0.022f + layer * 0.0007f; }
             var floorRot = Quaternion.Euler(90f, 0f, 0f);
@@ -226,7 +241,7 @@ namespace Escape.EditorTools
 
             void Streak(float x, float z, bool southWall, float w, float h, GrimeKind k)
             {
-                if (doors.Any(d => Vector2.Distance(d, new Vector2(x, z)) < 1.5f)) return;
+                if (doors.Any(d => Vector2.Distance(d, new Vector2(x, z)) < 1.5f) || NearWindow(x, z, w * 0.5f)) return;
                 float top = y + 2.95f;
                 var pos = new Vector3(x, top - h * 0.5f, z + (southWall ? 0.17f : -0.17f));
                 GrimeQuad(grime, "Streak", pos, Quaternion.Euler(0f, southWall ? 180f : 0f, 0f), new Vector2(w, h), k);
@@ -239,8 +254,8 @@ namespace Escape.EditorTools
                 {
                     bool south = R() < 0.5;
                     float x = Rf(rr.xMin + 0.6f, rr.xMax - 0.6f), z = south ? rr.yMin : rr.yMax;
-                    if (doors.Any(d => Vector2.Distance(d, new Vector2(x, z)) < 1.5f)) continue;
                     float w = Rf(0.8f, 3.4f), h = Rf(0.5f, 2.2f);
+                    if (doors.Any(d => Vector2.Distance(d, new Vector2(x, z)) < 1.5f) || NearWindow(x, z, w * 0.5f)) continue;
                     float cy = Rf(0.35f + h * 0.5f, 2.9f - h * 0.5f);   // 바닥 가까이부터 천장 밑까지 아무 높이
                     GrimeQuad(grime, "WallMoss", new Vector3(x, y + cy, z + (south ? 0.17f : -0.17f) + (i % 4) * (south ? 0.002f : -0.002f)), Quaternion.Euler(0f, south ? 180f : 0f, Rf(-12f, 12f)), new Vector2(w, h), MossVar());
                 }
