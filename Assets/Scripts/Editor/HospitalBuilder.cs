@@ -182,9 +182,14 @@ namespace Escape.EditorTools
         static bool HallHasStairsInRoom(int floor, int room) =>
             (room == TowerLayout.WestStairRoom || room == TowerLayout.EastStairRoom) && HallHasStairs(floor, room);
 
-        struct CorridorProp { public string model; public Vector3 pos; public float yaw; }
+        struct CorridorProp { public string model; public Vector3 pos; public float yaw; public float tilt; public bool lane; }
 
-        /// <summary>복도 한 구간의 소품 자리: 긴 벽을 따라 5m쯤마다 번갈아 놓는다. 문과 이음매 앞은 비운다.</summary>
+        /// <summary>
+        /// 복도 한 구간의 소품 자리. 일정한 간격으로 줄 세우지 않고, 버려진 "장면"을 듬성듬성 놓고 사이는 일부러 텅 비운다:
+        /// 벽에 붙은 대기 의자 줄, 벽을 향해 돌아선 휠체어, 복도 한가운데 홀로 선 링거대, 비스듬히 세워 둔 이동 침대,
+        /// 쓰러진 응급 카트와 흩어진 상자, 마주 보는 휠체어 한 쌍, 금 간 거울. 걷는 길은 항상 1.7m 이상 남긴다.
+        /// 문과 이음매 앞은 비운다.
+        /// </summary>
         static List<CorridorProp> CorridorPropSpots(int floor, int room)
         {
             var spots = new List<CorridorProp>();
@@ -197,16 +202,88 @@ namespace Escape.EditorTools
             foreach (var e in Edges) avoid.Add(new Vector2(e.x, e.z));
 
             var rng = new System.Random(floor * 131 + room * 17 + 3);
-            string[] models = { "WaitingBench", "Wheelchair", "IVStand", "MedicineCart", "WaitingBench", "FoldingScreen", "FireExtinguisher", "WaterCooler", "Crutches", "CrashCart" };
-            int k = 0;
-            for (float x = r.xMin + 2.2f; x < r.xMax - 1.2f; x += 4.6f + (float)rng.NextDouble() * 1.8f)
+            float fy = TowerLayout.FloorY(floor);
+            float zS = r.yMin + 0.8f, zN = r.yMax - 0.8f, zC = r.center.y;
+            float J() => (float)(rng.NextDouble() * 2.0 - 1.0);   // -1..1
+
+            void Add(string model, float x, float z, float yaw, float tilt = 0f, bool lane = false)
             {
-                bool south = (k % 2 == 0);
-                float z = south ? r.yMin + 0.8f : r.yMax - 0.8f;
                 var p = new Vector2(x, z);
-                if (avoid.Any(a => Vector2.Distance(a, p) < 2.5f)) { k++; continue; }
-                spots.Add(new CorridorProp { model = models[rng.Next(models.Length)], pos = new Vector3(x, TowerLayout.FloorY(floor), z), yaw = south ? 0f : 180f });
-                k++;
+                if (x < r.xMin + 1.0f || x > r.xMax - 1.0f) return;
+                if (avoid.Any(a => Vector2.Distance(a, p) < 2.5f)) return;
+                spots.Add(new CorridorProp { model = model, pos = new Vector3(x, fy, z), yaw = yaw, tilt = tilt, lane = lane });
+            }
+            float Face(bool south) => south ? 0f : 180f;   // 복도 안쪽을 보는 방향
+
+            float cx = r.xMin + 2.0f + (float)rng.NextDouble() * 3f;
+            while (cx < r.xMax - 1.5f)
+            {
+                bool south = rng.Next(2) == 0;
+                float wz = south ? zS : zN;
+                int scene = rng.Next(100);
+
+                if (scene < 16)
+                {
+                    // 대기 의자 줄: 한쪽 벽에 2~3개, 끝에 외톨이 휠체어
+                    int n = 2 + rng.Next(2);
+                    for (int i = 0; i < n; i++) Add("WaitingBench", cx + i * 1.9f + J() * 0.1f, wz, Face(south) + J() * 4f);
+                    Add("Wheelchair", cx + n * 1.9f + 0.4f, wz + (south ? 0.1f : -0.1f), Face(south) + 180f + J() * 20f);   // 벽을 향해 돌아선 휠체어
+                    cx += n * 1.9f + 6f;
+                }
+                else if (scene < 30)
+                {
+                    // 복도 한가운데 홀로 선 휠체어 (복도 끝을 향해)
+                    Add("Wheelchair", cx, zC + J() * 0.35f, (rng.Next(2) == 0 ? 90f : 270f) + J() * 12f, 0f, true);
+                    cx += 8f + (float)rng.NextDouble() * 6f;
+                }
+                else if (scene < 42)
+                {
+                    // 마주 보는 휠체어 한 쌍
+                    Add("Wheelchair", cx, zS + 0.1f, 0f + J() * 15f);
+                    Add("Wheelchair", cx + 0.6f + J() * 0.4f, zN - 0.1f, 180f + J() * 15f);
+                    cx += 8f;
+                }
+                else if (scene < 55)
+                {
+                    // 비스듬히 세워 둔 이동 침대 (한쪽만 막는다)
+                    Add("Gurney", cx, wz + (south ? 0.15f : -0.15f), Face(south) + 90f + J() * 22f, 0f, true);
+                    if (rng.Next(3) == 0) Add("IVStand", cx + 1.5f, wz, Face(south) + J() * 30f);
+                    cx += 8f + (float)rng.NextDouble() * 4f;
+                }
+                else if (scene < 67)
+                {
+                    // 홀로 선 링거대 (가끔 쓰러진 것 하나 더)
+                    Add("IVStand", cx, zC + J() * 0.5f, J() * 180f);
+                    if (rng.Next(2) == 0) Add("IVStand", cx + 2.4f + J() * 0.6f, zC + J() * 0.7f, J() * 180f, rng.Next(2) == 0 ? 88f : -88f);
+                    cx += 9f + (float)rng.NextDouble() * 5f;
+                }
+                else if (scene < 78)
+                {
+                    // 쓰러진 응급 카트와 흩어진 잡동사니
+                    Add("CrashCart", cx, wz, Face(south) + J() * 40f, rng.Next(2) == 0 ? 90f : -90f);
+                    Add("MedicalWasteBin", cx + 1.3f + J() * 0.3f, wz, J() * 180f, rng.Next(3) == 0 ? 90f : 0f);
+                    if (rng.Next(2) == 0) Add("CardboardBoxes", cx + 2.4f, wz, Face(south) + J() * 25f);
+                    cx += 7f + (float)rng.NextDouble() * 3f;
+                }
+                else if (scene < 86)
+                {
+                    // 금 간 거울: 마주 서면 섬뜩하다. 벽에 바짝
+                    Add("CrackedMirror", cx, south ? r.yMin + 0.45f : r.yMax - 0.45f, Face(south));
+                    cx += 9f + (float)rng.NextDouble() * 4f;
+                }
+                else if (scene < 93)
+                {
+                    // 소화기·정수기·부서진 의자: 평범하게 한 점
+                    string[] one = { "FireExtinguisher", "WaterCooler", "BrokenChair", "Crutches", "MopBucket", "OxygenTank" };
+                    Add(one[rng.Next(one.Length)], cx, wz, Face(south) + J() * 25f, rng.Next(4) == 0 ? 90f : 0f);
+                    cx += 5f + (float)rng.NextDouble() * 4f;
+                }
+                else
+                {
+                    // 아무것도 없는 구간: 텅 빈 복도 (공허)
+                    cx += 10f + (float)rng.NextDouble() * 8f;
+                }
+                cx += 1.5f + (float)rng.NextDouble() * 3.5f;
             }
             return spots;
         }
@@ -259,11 +336,31 @@ namespace Escape.EditorTools
                     }
                     foreach (var cp in CorridorPropSpots(f, room))
                     {
-                        if (PlacePropAt(root, f, cp.model, cp.pos, cp.yaw, null)) placed++; else skipped++;
+                        if (PlaceCorridorProp(root, f, cp)) placed++; else skipped++;
                     }
                 }
             }
             Debug.Log($"[HospitalBuilder] 소품 {placed}개 배치, 건너뜀 {skipped}개 (모델 없음)");
+        }
+
+        /// <summary>복도 소품 하나를 놓는다. 복도 폭(걷는 길)을 침범하면 90도 돌려 본다.</summary>
+        static bool PlaceCorridorProp(Transform root, int floor, CorridorProp cp)
+        {
+            int before = root.childCount;
+            if (!PlacePropAt(root, floor, cp.model, cp.pos, cp.yaw, null, cp.tilt)) return false;
+            var holder = root.GetChild(root.childCount - 1);
+            Physics.SyncTransforms();
+            var bc = holder.GetComponent<BoxCollider>();
+            if (bc != null && cp.lane)
+            {
+                // 걷는 방향(x)이 아닌 가로(z) 폭이 1.5m를 넘으면 눕혀 놓은 방향이 틀린 것이다: 90도 돌려 다시 놓는다
+                if (bc.bounds.size.z > 1.5f)
+                {
+                    Object.DestroyImmediate(holder.gameObject);
+                    return PlacePropAt(root, floor, cp.model, cp.pos, cp.yaw + 90f, null, cp.tilt);
+                }
+            }
+            return true;
         }
 
         /// <summary>모델 파일이 있으면 그대로, 없으면 비슷한 모델로 대신한다. 둘 다 없으면 null.</summary>
