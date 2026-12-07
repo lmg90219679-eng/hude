@@ -77,7 +77,7 @@ namespace Escape.Audio
             new[] { "Ev_Scrape", "Ev_Knock", "Ev_Moan", "Ev_Drip" },
             new[] { "Ev_Moan", "Ev_Drip", "Ev_Scrape", "Ev_Slam" },
             new[] { "Ev_Moan", "Ev_Scrape", "Ev_Knock" },
-            new[] { "Ev_Slam", "Ev_Knock" },
+            new[] { "Ev_Creak" },   // 3층: 바람(배경음)과 끼익 소리만
         };
 
         void UpdateFloorAudio()
@@ -89,6 +89,9 @@ namespace Escape.Audio
                 float target = f == floor ? BedVolume[f] : 0f;
                 floorBeds[f].volume = Mathf.MoveTowards(floorBeds[f].volume, target, Time.deltaTime * 0.35f);
             }
+            // 공용 저음 배경(웅웅)은 3층에서 끈다: 3층은 바람과 끼익 소리만 난다
+            if (floorBeds.Any(b => b != null))
+                ambient.volume = Mathf.MoveTowards(ambient.volume, floor == TowerLayout.Floors - 1 ? 0f : 0.12f, Time.deltaTime * 0.1f);
             if (floor != lastFloor)
             {
                 lastFloor = floor;

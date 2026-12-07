@@ -2,7 +2,7 @@
 실행: python devscripts/make_floor_audio.py  ->  Assets/Resources/Audio/Amb_F0~F4.wav, Ev_*.wav
 
 층 번호는 TowerLayout과 같다 (0=지하2 ... 4=3층). 위층일수록 순하고, 지하2층이 가장 괴이하다.
-  F4 3층   불탄 자   : 먼 바람, 타닥이는 불씨, 이따금 삐걱임             (제일 약함)
+  F4 3층   불탄 자   : 먼 바람, 이따금 끼익거림 (바람과 끼익 소리만)       (제일 약함)
   F3 2층   구속복    : 낮은 웅웅, 먼 신음, 쇠사슬, 긁는 소리
   F2 1층   살덩이    : 맥박 같은 저음, 질척이는 방울, 거친 숨, 신음
   F1 지하1 집도의    : 불협화 고음, 째깍거림, 톱 긁는 소리, 속삭임
@@ -118,15 +118,13 @@ def heartbeat_low(n, bpm):
 
 # ---------- 층별 배경음 ----------
 
-def floor4():   # 3층: 불탄 자 - 가장 약함
+def floor4():   # 3층: 불탄 자 - 가장 약함. 바람 소리와 끼익 소리만 난다 (웅웅 저음과 불씨 타닥임은 없다)
     random.seed(4001)
     n = n_samples(18.0)
-    layers = [scale(drone(n, ((43.0, 0.2), (64.5, 0.1))), 0.6), scale(wind(n, 380, 0.7), 0.16)]
+    layers = [scale(wind(n, 380, 0.7), 0.5), scale(wind(n, 900, 0.8, 0.05), 0.18)]
     ev = [0.0] * n
-    for _ in range(int(18 * 22)):
-        put(ev, pop(random.uniform(0.004, 0.012), random.uniform(2500, 5500)), random.uniform(0, 18), random.uniform(0.05, 0.25))
-    put(ev, creak(1.4, 230), 5.0, 0.07)
-    put(ev, creak(1.1, 300), 13.0, 0.05)
+    for st, f0, g in ((2.5, 230, 0.2), (6.8, 300, 0.16), (10.5, 260, 0.2), (14.2, 330, 0.14)):
+        put(ev, creak(random.uniform(1.0, 1.6), f0), st, g)
     layers.append(ev)
     y = reverb(mix(*layers), wet=0.25, size=2.0, tail=0.1)[:n]
     save("Amb_F4", loopify(y, 1.5), 0.55)
@@ -279,6 +277,14 @@ def ev_slam():
     save("Ev_Slam", fade_edges(reverb(y, wet=0.5, size=2.4, tail=0.8)), 0.85)
 
 
+def ev_creak():
+    random.seed(77)
+    y = [0.0] * n_samples(3.0)
+    put(y, creak(1.5, 240), 0.2, 0.9)
+    put(y, creak(1.0, 310), 1.9, 0.6)
+    save("Ev_Creak", fade_edges(reverb(y, wet=0.35, size=1.8, tail=0.6)), 0.7)
+
+
 if __name__ == "__main__":
-    for fn in (floor4, floor3, floor2, floor1, floor0, ev_moan, ev_scrape, ev_drip, ev_knock, ev_slam):
+    for fn in (floor4, floor3, floor2, floor1, floor0, ev_moan, ev_scrape, ev_drip, ev_knock, ev_slam, ev_creak):
         fn()
