@@ -89,7 +89,9 @@ namespace Escape.EditorTools
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.SetShaderPassEnabled("ShadowCaster", false);
             mat.SetFloat("_Metallic", 0f);
-            mat.SetFloat("_Smoothness", 0.85f);
+            mat.SetFloat("_Smoothness", 0.3f);
+            mat.SetFloat("_SpecularHighlights", 0f);
+            mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             mat.SetFloat("_EnvironmentReflections", 0f);
             mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             EditorUtility.SetDirty(mat);

@@ -47,7 +47,10 @@ namespace Escape.EditorTools
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.SetFloat("_Metallic", 0f);
-            mat.SetFloat("_Smoothness", 0.9f);   // 젖은 피: 손전등이 닿으면 번들거린다
+            mat.SetFloat("_Smoothness", 0.3f);
+            // 방 조명·손전등이 닿아 하얗게 번지는 광택 점을 없앤다 (피는 어둡고 둔하게)
+            mat.SetFloat("_SpecularHighlights", 0f);
+            mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             // 하늘 반사로 하얗게 뜨지 않게
             mat.SetFloat("_EnvironmentReflections", 0f);
             mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");

@@ -159,6 +159,7 @@ namespace Escape.EditorTools
             itemSettings.baseMaterial = floorMat;
             EditorUtility.SetDirty(itemSettings);
             new GameObject("FloorVisibility").AddComponent<Escape.Core.FloorVisibility>();
+            DullGlossySurfaces(map.transform);
             MarkStaticBatching(map.transform);
             new GameObject("TowerSpawner").AddComponent<TowerSpawner>();
             new GameObject("MapTracker").AddComponent<MapTracker>();
@@ -172,6 +173,30 @@ namespace Escape.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             SetBuildScenes(MenuScenePath, ScenePath);
             Debug.Log($"[TowerBuilder] 씬 생성 완료: {ScenePath} (잠긴 문 {doorRequests.Count(d => d.kind == DoorKind.Locked)}개)");
+        }
+
+        /// <summary>
+        /// 방 조명·손전등이 반짝이는 표면에 맺혀 벽과 바닥에 하얀 광택 점(핫스팟)으로 번지고 실내가 밝아 보이는 것을 막는다:
+        /// 불투명한 표면의 광택을 낮춘다. 투명 얼룩과 유리는 따로 다룬다.
+        /// </summary>
+        static void DullGlossySurfaces(Transform map)
+        {
+            const float maxSmooth = 0.18f;
+            var seen = new HashSet<Material>();
+            int changed = 0;
+            foreach (var r in map.GetComponentsInChildren<Renderer>(true))
+            {
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null || !seen.Add(m) || !m.HasProperty("_Smoothness")) continue;
+                    if (m.HasProperty("_Surface") && m.GetFloat("_Surface") > 0.5f) continue;   // 투명(유리, 피 얼룩)
+                    if (m.GetFloat("_Smoothness") <= maxSmooth) continue;
+                    m.SetFloat("_Smoothness", maxSmooth);
+                    EditorUtility.SetDirty(m);
+                    changed++;
+                }
+            }
+            Debug.Log($"[TowerBuilder] 광택 낮춤: 재질 {changed}개");
         }
 
         /// <summary>움직이지 않는 건물 부품(벽, 바닥, 천장, 소품, 계단통)을 정적 배칭 대상으로 표시한다. 문, 서랍장, 승강기는 움직이므로 뺀다.</summary>
