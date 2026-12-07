@@ -30,23 +30,27 @@ namespace Escape.EditorTools
         };
 
         /// <summary>질감 + 색조 재질. 파일이 없으면 대체 질감을 쓴다.</summary>
-        static Material EnvMat(string[] files, int idx, int tint, float smooth, string fallback)
+        /// <summary>복도 전용 재질(이름 끝 _c)과 발전기 복구 후의 광택. 평소엔 광택이 없다가 발전기를 돌리면 PowerGloss가 올린다.</summary>
+        static readonly List<KeyValuePair<Material, float>> corridorGloss = new List<KeyValuePair<Material, float>>();
+
+        static Material EnvMat(string[] files, int idx, int tint, float smooth, string fallback, bool corr = false, float poweredSmooth = 0f)
         {
             string file = files[idx % files.Length];
             if (!HasTex(file)) file = fallback;
             if (!HasTex(file)) return null;
-            string name = $"Env_{System.IO.Path.GetFileNameWithoutExtension(file)}_t{tint}";
+            string name = $"Env_{System.IO.Path.GetFileNameWithoutExtension(file)}_t{tint}" + (corr ? "_c" : "");
             if (decayCache.TryGetValue(name, out var m) && m != null) return m;
             var mat = TextureMaterial(name, $"{DecayTexDir}/{file}", Vector2.one, Vector2.zero, smooth);
             var c = RoomThemes.TintColors[tint % RoomThemes.Tints] * 0.82f;
             mat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 1f));
             EditorUtility.SetDirty(mat);
             decayCache[name] = mat;
+            if (corr) corridorGloss.Add(new KeyValuePair<Material, float>(mat, poweredSmooth));
             return mat;
         }
 
-        static Material EnvFloorMat(RoomEnv e) => EnvMat(FloorFiles, e.floorTex, e.tint, 0.3f, "FloorDebris.png");
-        static Material EnvWallMat(RoomEnv e) => EnvMat(WallFiles, e.wallTex, e.tint, 0.1f, "WallDecay.png");
+        static Material EnvFloorMat(RoomEnv e, bool corr = false) => EnvMat(FloorFiles, e.floorTex, e.tint, 0.3f, "FloorDebris.png", corr, 0.6f);
+        static Material EnvWallMat(RoomEnv e, bool corr = false) => EnvMat(WallFiles, e.wallTex, e.tint, 0.1f, "WallDecay.png", corr, 0.5f);
 
         // ---------- 벽 면 (방마다 하나로 합친 메시) ----------
 
@@ -64,7 +68,7 @@ namespace Escape.EditorTools
         {
             if (!skins.TryGetValue(room, out var sm))
             {
-                sm = new SkinMesh { mat = EnvWallMat(RoomThemes.Get(wallFloor, room)) };
+                sm = new SkinMesh { mat = EnvWallMat(RoomThemes.Get(wallFloor, room), TowerLayout.IsCorridorRoom(room)) };
                 skins[room] = sm;
             }
             if (sm.mat == null) return;
@@ -139,7 +143,7 @@ namespace Escape.EditorTools
 
                 if (!hall)
                 {
-                    var fm = EnvFloorMat(env);
+                    var fm = EnvFloorMat(env, TowerLayout.IsCorridorRoom(room));
                     if (fm != null)
                     {
                         var inner = new Rect(r.xMin + 0.15f, r.yMin + 0.15f, r.width - 0.3f, r.height - 0.3f);
@@ -149,7 +153,7 @@ namespace Escape.EditorTools
                 }
 
                 // 천장: 위층 바닥판의 계단 구멍은 비워 둔다
-                var cm = EnvMat(CeilingFiles, env.ceilTex, env.tint, 0.1f, "CeilingDecay.png") ?? ceilBase;
+                var cm = EnvMat(CeilingFiles, env.ceilTex, env.tint, 0.1f, "CeilingDecay.png", TowerLayout.IsCorridorRoom(room), 0.4f) ?? ceilBase;
                 if (cm == null) continue;
                 var holes = floor < TowerLayout.Floors - 1 ? SlabHoles(floor + 1).Where(h => h.Overlaps(r)).ToList() : new List<Rect>();
                 if (holes.Count == 0)

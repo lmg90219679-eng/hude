@@ -160,6 +160,7 @@ namespace Escape.EditorTools
             EditorUtility.SetDirty(itemSettings);
             new GameObject("FloorVisibility").AddComponent<Escape.Core.FloorVisibility>();
             DullGlossySurfaces(map.transform);
+            BuildPowerGloss();
             MarkStaticBatching(map.transform);
             new GameObject("TowerSpawner").AddComponent<TowerSpawner>();
             new GameObject("MapTracker").AddComponent<MapTracker>();
@@ -179,6 +180,23 @@ namespace Escape.EditorTools
         /// 방 조명·손전등이 반짝이는 표면에 맺혀 벽과 바닥에 하얀 광택 점(핫스팟)으로 번지고 실내가 밝아 보이는 것을 막는다:
         /// 불투명한 표면의 광택을 낮춘다. 투명 얼룩과 유리는 따로 다룬다.
         /// </summary>
+        /// <summary>복도 재질의 발전기 복구 후 광택을 PowerGloss에 넘긴다. 평소(DullGlossySurfaces 이후)엔 광택이 낮다.</summary>
+        static void BuildPowerGloss()
+        {
+            var pg = new GameObject("PowerGloss").AddComponent<Escape.Core.PowerGloss>();
+            var mats = new List<Material>();
+            var targets = new List<float>();
+            foreach (var kv in corridorGloss)
+            {
+                if (kv.Key == null || mats.Contains(kv.Key)) continue;
+                mats.Add(kv.Key);
+                targets.Add(kv.Value);
+            }
+            pg.Setup(mats.ToArray(), targets.ToArray(), 0.18f);
+            corridorGloss.Clear();
+            Debug.Log($"[TowerBuilder] 발전기 복구 광택 재질 {mats.Count}개");
+        }
+
         static void DullGlossySurfaces(Transform map)
         {
             const float maxSmooth = 0.18f;
