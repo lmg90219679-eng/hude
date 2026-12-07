@@ -64,18 +64,35 @@ namespace Escape.EditorTools
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(profile, path);
 
-            var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.42f);
-            vignette.smoothness.Override(0.55f);
+            // 어둡고 거친 공포 분위기. 눈이 아프지 않게 번짐·색수차는 약하게 둔다.
+            var vignette = profile.Add<Vignette>(true);      // 가장자리를 어둡게
+            vignette.intensity.Override(0.55f);
+            vignette.smoothness.Override(0.45f);
+            vignette.rounded.Override(true);
 
-            var color = profile.Add<ColorAdjustments>(true);
-            color.saturation.Override(-35f);
-            color.contrast.Override(15f);
-            color.postExposure.Override(0f);
+            var color = profile.Add<ColorAdjustments>(true); // 차갑고 탁한 색
+            color.saturation.Override(-48f);
+            color.contrast.Override(28f);
+            color.postExposure.Override(-0.25f);
+            color.colorFilter.Override(new Color(0.80f, 0.90f, 1.0f));
 
-            var grain = profile.Add<FilmGrain>(true);
-            grain.type.Override(FilmGrainLookup.Thin1);
-            grain.intensity.Override(0.35f);
+            var wb = profile.Add<WhiteBalance>(true);        // 푸른 쪽으로
+            wb.temperature.Override(-18f);
+            wb.tint.Override(-6f);
+
+            var grain = profile.Add<FilmGrain>(true);        // 거친 입자
+            grain.type.Override(FilmGrainLookup.Medium3);
+            grain.intensity.Override(0.55f);
+            grain.response.Override(0.7f);
+
+            var bloom = profile.Add<Bloom>(true);            // 밝은 곳(손전등, 조명)이 번진다
+            bloom.threshold.Override(0.85f);
+            bloom.intensity.Override(0.7f);
+            bloom.scatter.Override(0.65f);
+            bloom.tint.Override(new Color(0.85f, 0.92f, 1f));
+
+            var ca = profile.Add<ChromaticAberration>(true); // 가장자리 색 어긋남
+            ca.intensity.Override(0.3f);
 
             foreach (var comp in profile.components)
                 AssetDatabase.AddObjectToAsset(comp, profile);
