@@ -160,7 +160,7 @@ namespace Escape.EditorTools
             if (imp != null) { imp.alphaIsTransparency = true; imp.wrapMode = TextureWrapMode.Clamp; imp.SaveAndReimport(); }
         }
 
-        /// <summary>창틀·유리·달빛을 단다.</summary>
+        /// <summary>창틀과 유리를 낀다.</summary>
         static int BuildWindows(Transform root)
         {
             var frameMat = GetOrCreateMat("WindowFrame", new Color(0.2f, 0.22f, 0.25f));
@@ -240,16 +240,7 @@ namespace Escape.EditorTools
                     var bc = blocker.AddComponent<BoxCollider>();
                     bc.size = alongX ? new Vector3(WindowW, hh, 0.3f) : new Vector3(0.3f, hh, WindowW);
 
-                    // 달빛: 대부분 푸른 달, 일부는 붉은 달빛
-                    var lg = new GameObject("Moonlight").AddComponent<Light>();
-                    lg.transform.SetParent(win);
-                    lg.transform.position = c + inward * 1.0f + Vector3.down * 0.2f;
-                    lg.type = LightType.Point;
-                    lg.range = 7f;
-                    bool red = rng.NextDouble() < 0.3;
-                    lg.intensity = red ? 0.6f : 0.8f;
-                    lg.color = red ? new Color(1f, 0.36f, 0.3f) : new Color(0.55f, 0.7f, 1f);
-                    lg.shadows = LightShadows.None;
+                    // 달빛 조명은 달지 않는다: 창밖 달이 실내를 비추지 않게 한다 (실내 조명은 손전등과 방 조명뿐)
                     count++;
                 }
             }
