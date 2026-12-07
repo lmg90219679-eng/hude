@@ -104,6 +104,7 @@ namespace Escape.Core
         void OnCaught(ChaserAI who)
         {
             if (State != GameState.Playing) return;
+            Debug.Log($"[GameFlow] 잡힘: {who.name} 상태={who.Current} 시간={Elapsed:F1}");
             State = GameState.Caught;
             GameSave.Delete();
             chaser = who;
@@ -198,7 +199,11 @@ namespace Escape.Core
             Reload();
         }
 
-        static void Reload() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        static void Reload()
+        {
+            Debug.Log("[GameFlow] 씬 다시 불러오기");
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
 
         static void GoToMenu()
         {

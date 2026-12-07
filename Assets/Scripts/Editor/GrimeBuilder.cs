@@ -35,14 +35,19 @@ namespace Escape.EditorTools
             }
             mat.SetTexture("_BaseMap", tex);
             mat.SetColor("_BaseColor", Color.white);
-            mat.SetFloat("_Surface", 0f);
-            mat.SetFloat("_AlphaClip", 1f);
-            mat.SetFloat("_Cutoff", 0.45f);
-            mat.EnableKeyword("_ALPHATEST_ON");
-            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
-            mat.SetOverrideTag("RenderType", "TransparentCutout");
+            // 반투명 혼합: 가장자리가 부드럽게 번지고 얇은 곳은 비쳐 보인다 (불투명 컷아웃은 페인트처럼 보였다)
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_AlphaClip", 0f);
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            mat.SetOverrideTag("RenderType", "Transparent");
             mat.SetFloat("_Metallic", 0f);
-            mat.SetFloat("_Smoothness", 0.7f);   // 젖은 피: 손전등이 닿으면 번들거린다
+            mat.SetFloat("_Smoothness", 0.9f);   // 젖은 피: 손전등이 닿으면 번들거린다
             // 하늘 반사로 하얗게 뜨지 않게
             mat.SetFloat("_EnvironmentReflections", 0f);
             mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
@@ -189,18 +194,27 @@ namespace Escape.EditorTools
                 }
             }
 
-            // 색: 어두운 붉은색에서 선홍 얼룩, 군데군데 짙게 말라붙은 자리
-            var dark = new Color(0.5f, 0.02f, 0.015f);
-            var bright = new Color(0.95f, 0.07f, 0.05f);
+            // 모양을 흐려서 두께(0 얇음 ~ 1 두꺼움)로 쓴다: 가장자리는 얇고 비쳐 보이고 한가운데는 짙고 두껍다
+            var thick = Blur(alpha, N, 5, 3);
+            var thin = Blur(alpha, N, 1, 1);   // 살짝만 흐린 모양: 가장자리 선명도
             for (int y = 0; y < N; y++)
                 for (int x = 0; x < N; x++)
                 {
+                    int i = y * N + x;
                     float u = x / (float)(N - 1), v = y / (float)(N - 1);
-                    float n = Noise(u, v, 5f) * 0.6f + Noise(u, v, 18f) * 0.4f;
-                    var c = Color.Lerp(dark, bright, Mathf.Clamp01(n * 1.3f - 0.15f));
-                    if (Noise(u, v, 9f) > 0.68f) c *= 0.7f;
-                    c.a = alpha[y * N + x];
-                    px[y * N + x] = c;
+                    float t = thick[i];
+                    float mottle = Noise(u, v, 14f) * 0.6f + Noise(u, v, 40f) * 0.4f;
+                    // 얇은 막: 주황빛 도는 붉은 갈색 / 두꺼운 곳: 거의 검붉은 색
+                    var thinCol = new Color(0.62f, 0.08f, 0.06f);
+                    var thickCol = new Color(0.40f, 0.012f, 0.014f);
+                    var c = Color.Lerp(thinCol, thickCol, Mathf.SmoothStep(0.25f, 0.9f, t + (mottle - 0.5f) * 0.3f));
+                    // 가장자리에 마르며 생긴 짙은 테두리
+                    float rim = Mathf.Clamp01(1f - Mathf.Abs(t - 0.42f) * 6f);
+                    c = Color.Lerp(c, new Color(0.26f, 0.012f, 0.012f), rim * 0.55f);
+                    float a = Mathf.Clamp01((thin[i] * 1.15f - 0.08f)) * Mathf.Lerp(0.55f, 0.94f, Mathf.SmoothStep(0.1f, 0.7f, t));
+                    a *= 0.85f + 0.15f * mottle;
+                    c.a = a;
+                    px[i] = c;
                 }
 
             var t2 = new Texture2D(N, N, TextureFormat.RGBA32, false);
@@ -216,6 +230,41 @@ namespace Escape.EditorTools
                 imp.mipmapEnabled = true;
                 imp.SaveAndReimport();
             }
+        }
+
+        /// <summary>상자 흐림을 여러 번 겹쳐 가우시안 비슷하게 흐린다.</summary>
+        static float[] Blur(float[] src, int n, int radius, int passes)
+        {
+            var a = (float[])src.Clone();
+            var b = new float[a.Length];
+            for (int p = 0; p < passes; p++)
+            {
+                for (int y = 0; y < n; y++)   // 가로
+                {
+                    float sum = 0f; int cnt = 0;
+                    for (int x = -radius; x <= radius; x++) if (x >= 0 && x < n) { sum += a[y * n + x]; cnt++; }
+                    for (int x = 0; x < n; x++)
+                    {
+                        b[y * n + x] = sum / cnt;
+                        int add = x + radius + 1, rem = x - radius;
+                        if (add < n) { sum += a[y * n + add]; cnt++; }
+                        if (rem >= 0) { sum -= a[y * n + rem]; cnt--; }
+                    }
+                }
+                for (int x = 0; x < n; x++)   // 세로
+                {
+                    float sum = 0f; int cnt = 0;
+                    for (int y = -radius; y <= radius; y++) if (y >= 0 && y < n) { sum += b[y * n + x]; cnt++; }
+                    for (int y = 0; y < n; y++)
+                    {
+                        a[y * n + x] = sum / cnt;
+                        int add = y + radius + 1, rem = y - radius;
+                        if (add < n) { sum += b[add * n + x]; cnt++; }
+                        if (rem >= 0) { sum -= b[rem * n + x]; cnt--; }
+                    }
+                }
+            }
+            return a;
         }
 
         static void GrimeQuad(Transform parent, string name, Vector3 pos, Quaternion rot, Vector2 size, GrimeKind kind)

@@ -221,6 +221,7 @@ namespace Escape.Audio
         {
             if (player == null) return;
             UpdateFloorAudio();
+            UpdateRideAudioFades();
 
             // 추적자가 여러 명(층마다 1명)이라 가끔 목록을 갱신한다
             if (Time.time >= nextScan)
@@ -276,9 +277,27 @@ namespace Escape.Audio
                 hum = Load("ElevatorHum") ?? ProceduralSounds.ElevatorHum();
                 humSource = NewSource("ElevatorHum", hum, loop: true, volume: 0f);
             }
-            if (on && !humSource.isPlaying) humSource.Play();
-            humSource.volume = on ? 0.5f : 0f;
-            if (!on) humSource.Stop();
+            // 소리가 뚝 켜지고 끊기지 않게 서서히 키우고 줄인다 (Update에서 따라간다)
+            humTarget = on ? 0.5f : 0f;
+            if (on && !humSource.isPlaying) { humSource.volume = 0f; humSource.Play(); }
+        }
+
+        float humTarget;
+
+        /// <summary>엘리베이터 윙윙 소리와 속삭임이 갑자기 끊기지 않게 부드럽게 줄인다.</summary>
+        void UpdateRideAudioFades()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (humSource != null && humSource.isPlaying)
+            {
+                humSource.volume = Mathf.MoveTowards(humSource.volume, humTarget, dt * 0.7f);
+                if (humTarget <= 0f && humSource.volume <= 0.001f) humSource.Stop();
+            }
+            if (dreadRoutine == null && whisperSource != null && whisperSource.isPlaying)
+            {
+                whisperSource.volume = Mathf.MoveTowards(whisperSource.volume, 0f, dt * 1.1f);
+                if (whisperSource.volume <= 0.001f) whisperSource.Stop();
+            }
         }
 
         /// <summary>
@@ -294,8 +313,7 @@ namespace Escape.Audio
         public void StopDread()
         {
             if (dreadRoutine != null) StopCoroutine(dreadRoutine);
-            dreadRoutine = null;
-            if (whisperSource != null) { whisperSource.Stop(); whisperSource.volume = 0f; }
+            dreadRoutine = null;   // 속삭임은 UpdateRideAudioFades가 서서히 줄여 끈다
         }
 
         System.Collections.IEnumerator DreadRoutine(float seconds)

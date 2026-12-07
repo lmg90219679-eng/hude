@@ -192,6 +192,7 @@ namespace Escape.Player
         void EmitFootsteps()
         {
             if (!IsMoving) { stepTimer = 0f; return; }
+            if (!controller.isGrounded) return;   // 공중에서는 발소리가 나지 않는다
 
             stepTimer -= Time.deltaTime;
             if (stepTimer > 0f) return;
