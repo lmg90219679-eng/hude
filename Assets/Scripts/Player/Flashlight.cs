@@ -30,7 +30,7 @@ namespace Escape.Player
             spot = GetComponent<Light>();
             inventory = GetComponentInParent<Inventory>();
             battery = maxBattery;
-            SetOn(false);
+            SetOn(true);   // 시작부터 칠흑 같은 어둠이면 막막하다: 켠 채로 시작한다 (E로 끈다)
         }
 
         void Update()

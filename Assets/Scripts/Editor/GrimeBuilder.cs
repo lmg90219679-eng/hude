@@ -159,7 +159,7 @@ namespace Escape.EditorTools
                             {
                                 // 사진 이끼색을 그대로 쓰고 가장자리는 어둡게, 군데군데 밝은 끝
                                 c = t * (0.75f + 0.5f * n) * Mathf.Lerp(0.55f, 1f, depth);
-                                c.r *= 1.05f; c.g *= 1.1f;
+                                c.r *= 2.0f; c.g *= 2.5f; c.b *= 1.6f;   // 어둠 속에서 검은 먹물처럼 보이지 않게 밝게
                             }
                             else
                             {

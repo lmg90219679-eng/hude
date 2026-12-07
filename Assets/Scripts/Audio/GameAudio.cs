@@ -141,6 +141,18 @@ namespace Escape.Audio
             s.maxDistance = maxDistance;
             s.pitch = Random.Range(0.94f, 1.06f);
             s.time = startTime;
+            // 벽이나 닫힌 문 너머에서 나는 소리는 먹먹하고 작게 들린다
+            if (player != null && Camera.main != null && !s.GetComponent<AudioLowPassFilter>())
+            {
+                var ear = Camera.main.transform.position;
+                if (Physics.Linecast(ear, position, out var hit, ~0, QueryTriggerInteraction.Ignore)
+                    && !hit.collider.transform.IsChildOf(player.transform))
+                {
+                    var lp = go.AddComponent<AudioLowPassFilter>();
+                    lp.cutoffFrequency = 700f;
+                    s.volume = volume * 0.65f;
+                }
+            }
             s.Play();
             Destroy(go, (clip.length - startTime) / Mathf.Max(0.5f, s.pitch) + 0.2f);
         }
@@ -334,11 +346,19 @@ namespace Escape.Audio
             Track("MetalClang", metal, 1f);
         }
 
+        readonly AudioSource[] stepPool = new AudioSource[3];
+        int stepIdx;
+
         void OnStep(bool crouching, bool sprinting)
         {
             float vol = crouching ? 0.15f : sprinting ? 0.9f : 0.5f;
-            steps.pitch = Random.Range(0.92f, 1.08f);
-            steps.PlayOneShot(footsteps[Random.Range(0, footsteps.Length)], vol);
+            // 발소리 꼬리가 다음 걸음과 겹치는데 한 소스의 pitch를 바꾸면 재생 중인 앞 소리까지 음이 흔들린다:
+            // 걸음마다 돌아가며 다른 소스를 쓴다
+            stepIdx = (stepIdx + 1) % 3;
+            if (stepPool[stepIdx] == null) stepPool[stepIdx] = NewSource("Steps" + stepIdx, null, loop: false, volume: 0.6f);
+            var src = stepPool[stepIdx];
+            src.pitch = Random.Range(0.92f, 1.08f);
+            src.PlayOneShot(footsteps[Random.Range(0, footsteps.Length)], vol);
         }
 
         System.Collections.IEnumerator DelayedSting(float delay)
