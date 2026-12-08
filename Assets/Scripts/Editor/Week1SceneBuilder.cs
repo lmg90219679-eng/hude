@@ -149,7 +149,7 @@ namespace Escape.EditorTools
         static void SetupAmbient()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.04f, 0.044f, 0.058f);
+            RenderSettings.ambientLight = new Color(0.065f, 0.072f, 0.095f);
             // 창밖 하늘(스카이박스)이 바닥·벽에 반사돼 달이 맺히고 실내가 밝아지지 않게, 환경 반사를 끈다
             RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = null;

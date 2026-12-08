@@ -42,9 +42,11 @@ namespace Escape.Player
                 else TrySwapSpare();
             }
 
+            UpdateUnlitExposure();
+
             if (!IsOn) return;
 
-            battery -= Time.deltaTime * GameSettings.BatteryDrain;
+            battery -=Time.deltaTime * GameSettings.BatteryDrain;
             if (battery <= 0f)
             {
                 battery = 0f;
@@ -55,6 +57,25 @@ namespace Escape.Player
             spot.intensity = BatteryRatio < flickerBelow
                 ? intensity * Random.Range(0.15f, 1f)
                 : intensity;
+        }
+
+        // 손전등을 껐을 때는 화면 노출을 조금 올려 윤곽이 보이게 한다 (켜면 원래대로). 런타임 복사본(profile)만 바꾼다.
+        const float UnlitExposureBoost = 0.8f;
+        UnityEngine.Rendering.Universal.ColorAdjustments grade;
+        float baseExposure;
+        bool gradeSearched;
+
+        void UpdateUnlitExposure()
+        {
+            if (!gradeSearched)
+            {
+                gradeSearched = true;
+                var vol = FindFirstObjectByType<UnityEngine.Rendering.Volume>();
+                if (vol != null && vol.profile.TryGet(out grade)) baseExposure = grade.postExposure.value;
+            }
+            if (grade == null) return;
+            float target = baseExposure + (IsOn ? 0f : UnlitExposureBoost);
+            grade.postExposure.value = Mathf.MoveTowards(grade.postExposure.value, target, Time.unscaledDeltaTime * 1.5f);
         }
 
         bool TrySwapSpare()
