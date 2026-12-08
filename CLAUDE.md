@@ -124,6 +124,7 @@
 
 ## 제작 파이프라인과 마무리 순서
 - 모델: Varco 3D로 생성 → Blender에서 평가와 폴리곤 최적화(현재 Varco 출력은 4만 폴리곤 안팎, 방 340개에 많이 놓이므로 줄인다) → Unity에 가져와 `PropSpecs`·`RoomThemes`에 연결.
+- 소품 폴리곤 최적화 완료 (2026-12-08): `devscripts/blender/batch_optimize.py`가 `targets.json`의 목표(큰 소품 12,000 / 중간 8,000 / 작은 소품 5,000 / 열쇠·약병 등 아주 작은 것 2,500~3,000 삼각형)로 Decimate(Collapse)해서 소품 FBX 89개를 제자리에 덮어썼다 (합계 349만 → 약 70만 삼각형, 크기·방향·UV 그대로, 원본은 git 기록에 있다). 소품 텍스처는 임포터에서 최대 1024(아주 작은 소품 512)로 제한해 텍스처 메모리가 약 1.5GB → 약 0.46GB로 줄었다. 새 소품을 가져오면 `blender -b -P devscripts/blender/optimize_prop.py -- 입력.fbx 출력.fbx 목표삼각형`으로 줄인 뒤 쓴다 (`apply_scale_options='FBX_SCALE_ALL'` 필수, 안 하면 크기가 100배가 된다). 추적자 모델(약 6만 삼각형)은 아직 그대로다. 점검 스크립트 `AgentScripts/GfxAudit.cs`.
 - Unity 빌드 제출은 맨 나중. 그 전에 그래픽 데이터 적용, 라이트 세팅, 후처리(포스트 프로세스), 사운드(BGM, SFX)를 적용한다.
 
 ## 작업 방식
