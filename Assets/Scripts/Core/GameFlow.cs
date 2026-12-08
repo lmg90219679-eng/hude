@@ -119,9 +119,9 @@ namespace Escape.Core
         static void FaceTuning(string chaserName, out float distScale, out float extraDown)
         {
             distScale = 1f; extraDown = 0f;
-            if (chaserName.StartsWith("Chaser_3F")) { distScale = 1.6f; extraDown = 0.12f; }   // 불탄 자
-            else if (chaserName.StartsWith("Chaser_B1")) { distScale = 1.6f; extraDown = 0.10f; }   // 집도의
-        }
+            if (chaserName.StartsWith("Chaser_B1")) { distScale = 1.5f; extraDown = -0.07f; }   // 집도의 (마스크 없는 새 얼굴: 눈까지 담도록 위를 본다)
+            else if (chaserName.StartsWith("Chaser_3F")) { distScale = 1.6f; extraDown = 0.12f; }   // 불탄 자
+                    }
 
         void LockPlayer()
         {
