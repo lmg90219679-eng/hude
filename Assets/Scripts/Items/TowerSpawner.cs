@@ -16,6 +16,7 @@ namespace Escape.Items
     {
         [SerializeField] int batteriesPerFloor = 2;
         [SerializeField, Range(0f, 1f)] float chainBias = 0.6f;   // 방 열쇠를 "직전에 열린 구역 안"에 놓을 확률. 높을수록 열쇠를 차례로 따라가야 해서 한 층이 오래 걸린다
+        [SerializeField, Range(0.5f, 1f)] float pieceFarFraction = 0.85f;   // 조각은 계단에서 가장 먼 거리의 이 비율 이상인 서랍에 놓인다
         [SerializeField] int[] spareFlashlightFloors = { 0, 2, 4 };
 
         void Start()
@@ -65,20 +66,18 @@ namespace Escape.Items
 
             var locked = doors.Where(d => !string.IsNullOrEmpty(d.lockKeyId)).OrderBy(d => d.treeOrder).ToList();
 
-            // 탈출 열쇠 조각: 마지막 잠긴 문을 열어야 갈 수 있는 방에 먼저 예약
-            if (locked.Count > 0)
+            // 탈출 열쇠 조각: 계단(층에 들어오는 자리)에서 가장 먼 "안쪽" 서랍에 먼저 예약한다.
+            // 잠긴 문은 방 몇 개만 막고 복도가 고리를 이뤄 돌아갈 수 있어서, 잠금 깊이로 고르면 조각이 입구 근처에
+            // 놓여 한 층이 1분 만에 끝났다 (지하1). 계단에서 먼 상위 15% 중 무작위로 고르면 층 전체를 훑게 된다.
+            var stairs = StairPortal.All.Where(sp => sp.floor == floor).Select(sp => sp.transform.position).ToList();
+            Container pieceSpot = null;
+            if (stairs.Count > 0 && free.Count > 0)
             {
-                var allButLast = new HashSet<Door>(locked.Take(locked.Count - 1));
-                var before = Reachable(doors, allButLast);
-                var after = Reachable(doors, new HashSet<Door>(locked));
-                after.ExceptWith(before);
-                var spot = PickRandom(free, c => after.Contains(c.room)) ?? PickRandom(free, c => true);
-                Place(spot, ItemDrop.Item(ItemInfo.PieceForFloor(floor)), free);
+                System.Func<Container, float> far = c => stairs.Min(sp => Vector2.Distance(new Vector2(sp.x, sp.z), new Vector2(c.transform.position.x, c.transform.position.z)));
+                float maxFar = free.Max(far);
+                pieceSpot = PickRandom(free, c => far(c) >= maxFar * pieceFarFraction);
             }
-            else
-            {
-                Place(PickRandom(free, c => true), ItemDrop.Item(ItemInfo.PieceForFloor(floor)), free);
-            }
+            Place(pieceSpot ?? PickRandom(free, c => true), ItemDrop.Item(ItemInfo.PieceForFloor(floor)), free);
 
             // 방 열쇠: 열리는 순서대로, 그 시점에 갈 수 있는 방의 컨테이너에만
             var opened = new HashSet<Door>();

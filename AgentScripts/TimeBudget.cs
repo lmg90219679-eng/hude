@@ -23,7 +23,7 @@ public static class TimeBudget {
       if (drop.Type.HasValue && ItemInfo.IsPiece(drop.Type.Value)) piece = true;
       else if (!drop.Type.HasValue && drop.KeyId != null) {
         keys.Add(drop.KeyId);
-        foreach (var d in doors.Where(d => keys.Contains(d.lockKeyId) && !unlocked.Contains(d))) { unlocked.Add(d); nd++; t += OpenDoor; typeof(Door).GetField("unlocked", System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(d, true); }
+        foreach (var d in doors.Where(d => keys.Contains(d.lockKeyId) && !unlocked.Contains(d))) { unlocked.Add(d); nd++; t += OpenDoor; { var ob1 = d.GetComponent<NavMeshObstacle>(); if (ob1 != null) ob1.enabled = false; } typeof(Door).GetField("unlocked", System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(d, true); { var ob = d.GetComponent<NavMeshObstacle>(); if (ob != null) ob.enabled = false; } }
         await Task.Delay(150);
       }
     }
@@ -42,7 +42,7 @@ public static class TimeBudget {
     var res = new Dictionary<string, (float t, int o, int d, bool p)>();
     foreach (var e in explore) { var r = await Explore(e.f, e.start, keys); res[e.name] = (r.t, r.opened, r.doors, r.gotPiece); total += r.t; sb.AppendLine($"  {e.name}: 탐색 {r.t/60f:F1}분 (서랍 {r.opened}개, 문 {r.doors}개, 조각 {(r.gotPiece ? "획득" : "못 찾음")})"); }
     // 층 이동과 복귀 (탐험이 끝난 층에서 계단까지 걷기): 모든 문이 열려 있다고 보고 계산
-    foreach (var d in Door.All.Where(d => !string.IsNullOrEmpty(d.lockKeyId))) typeof(Door).GetField("unlocked", System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(d, true); await Task.Delay(300);
+    foreach (var d in Door.All.Where(d => !string.IsNullOrEmpty(d.lockKeyId))) { var ob0 = d.GetComponent<NavMeshObstacle>(); if (ob0 != null) ob0.enabled = false; typeof(Door).GetField("unlocked", System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(d, true); } await Task.Delay(300);
     float legs = 0; int stairs = 0;
     legs += Leg(Arr(Portal(2, false, false)) , Portal(2, false, false).transform.position) * 0; // 자리 표시
     var seq = new List<(Vector3 a, Vector3 b)> {
