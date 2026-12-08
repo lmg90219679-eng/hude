@@ -156,7 +156,9 @@ namespace Escape.Interaction
             foreach (var c in ChaserAI.Active)
             {
                 if (c == null) continue;
-                Vector3 d = c.transform.position - p; d.y = 0f;
+                Vector3 d = c.transform.position - p;
+                if (Mathf.Abs(d.y) > 2.5f) continue;   // 다른 층(바로 위·아래)에 있는 추적자는 상관없다
+                d.y = 0f;
                 if (d.sqrMagnitude < r2) return true;
             }
             if (playerTransform == null)
@@ -166,8 +168,12 @@ namespace Escape.Interaction
             }
             if (playerTransform != null)
             {
-                Vector3 d = playerTransform.position - p; d.y = 0f;
-                if (d.sqrMagnitude < r2) return true;
+                Vector3 d = playerTransform.position - p;
+                if (Mathf.Abs(d.y) <= 2.5f)   // 다른 층의 플레이어는 상관없다
+                {
+                    d.y = 0f;
+                    if (d.sqrMagnitude < r2) return true;
+                }
             }
             return false;
         }
