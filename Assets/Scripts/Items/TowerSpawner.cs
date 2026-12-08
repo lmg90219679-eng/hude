@@ -70,6 +70,7 @@ namespace Escape.Items
             // 잠긴 문은 방 몇 개만 막고 복도가 고리를 이뤄 돌아갈 수 있어서, 잠금 깊이로 고르면 조각이 입구 근처에
             // 놓여 한 층이 1분 만에 끝났다 (지하1). 계단에서 먼 상위 15% 중 무작위로 고르면 층 전체를 훑게 된다.
             var stairs = StairPortal.All.Where(sp => sp.floor == floor).Select(sp => sp.transform.position).ToList();
+            if (floor == TowerLayout.GroundFloor) stairs.Add(TowerLayout.RoomCenter(floor, TowerLayout.StartRoom));   // 1층은 시작 방에서도 들어온다
             Container pieceSpot = null;
             if (stairs.Count > 0 && free.Count > 0)
             {

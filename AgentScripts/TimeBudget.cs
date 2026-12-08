@@ -6,7 +6,7 @@ public static class TimeBudget {
     ok = false;
     if (!NavMesh.SamplePosition(a, out var ha, 3f, NavMesh.AllAreas) || !NavMesh.SamplePosition(b, out var hb, 3f, NavMesh.AllAreas)) return 0;
     var p = new NavMeshPath(); if (!NavMesh.CalculatePath(ha.position, hb.position, NavMesh.AllAreas, p) || p.status == NavMeshPathStatus.PathInvalid) return 0;
-    if (p.status == NavMeshPathStatus.PathPartial) { var end = p.corners[p.corners.Length-1]; if (Vector2.Distance(new Vector2(end.x, end.z), new Vector2(b.x, b.z)) > 3.5f || Mathf.Abs(end.y - b.y) > 2f) return 0; }
+    if (p.status == NavMeshPathStatus.PathPartial) { var end = p.corners[p.corners.Length-1]; if (Vector3.Distance(end, hb.position) > 0.6f) return 0; }   // 잠긴 문 앞에서 끝난 경로를 "닿았다"고 보면 봇이 잠긴 방 안으로 순간이동해 갇힌다
     ok = true; float L = 0; for (int i = 1; i < p.corners.Length; i++) L += Vector3.Distance(p.corners[i-1], p.corners[i]); return L;
   }
   static StairPortal Portal(int floor, bool up, bool west) => StairPortal.All.FirstOrDefault(s => s.floor == floor && s.up == up && (s.transform.position.x < 50f) == west);
@@ -17,7 +17,10 @@ public static class TimeBudget {
     while (!piece) {
       Container best = null; float bl = 1e9f;
       foreach (var c in conts) { if (done.Contains(c)) continue; float L = PathLen(pos, c.transform.position, out bool ok); if (ok && L < bl) { bl = L; best = c; } }
-      if (best == null) break;
+      if (best == null) {
+        Debug.Log($"[TimeBudget] floor{f} 멈춤: 남은 서랍 {conts.Count(c => !done.Contains(c))}개에 길이 없다 (잠긴 문 {doors.Count(d => !unlocked.Contains(d))}개 남음, pos={pos})");
+        break;
+      }
       t += bl / Walk + OpenDrawer; pos = best.transform.position; done.Add(best); opened++;
       var drop = best.Content; if (drop == null) continue;
       if (drop.Type.HasValue && ItemInfo.IsPiece(drop.Type.Value)) piece = true;
