@@ -116,6 +116,13 @@ namespace Escape.Core
             StartCoroutine(CatchSequence());
         }
 
+        static void FaceTuning(string chaserName, out float distScale, out float extraDown)
+        {
+            distScale = 1f; extraDown = 0f;
+            if (chaserName.StartsWith("Chaser_3F")) { distScale = 1.6f; extraDown = 0.12f; }   // 불탄 자
+            else if (chaserName.StartsWith("Chaser_B1")) { distScale = 1.6f; extraDown = 0.10f; }   // 집도의
+        }
+
         void LockPlayer()
         {
             if (player != null) player.InputLocked = true;
@@ -143,6 +150,8 @@ namespace Escape.Core
 
                 cam.transform.SetParent(null, true);
                 float baseFov = cam.fieldOfView;
+                // 얼굴이 작은 모델(마스크·두건)은 머리 윗부분만 화면에 가득 차서 얼굴이 안 보인다: 조금 떨어져서 얼굴 쪽을 조준한다
+                FaceTuning(chaser.name, out float distScale, out float extraDown);
 
                 // 점프 스케어: 아무 예고 없이 한 프레임에 얼굴 코앞으로 컷. 번쩍이는 섬광 + 화면 꽉 찬 얼굴.
                 FlashAlpha = 0.35f;
@@ -155,7 +164,7 @@ namespace Escape.Core
 
                     // 처음 0.12초에 확 들이미는 펀치, 그 뒤로는 천천히 더 다가온다
                     float punch = Mathf.Clamp01(t / punchTime);
-                    float dist = Mathf.Lerp(faceStartDistance, faceEndDistance, punch * punch) - 0.12f * k;
+                    float dist = (Mathf.Lerp(faceStartDistance, faceEndDistance, punch * punch) - 0.12f * k) * distScale;
                     cam.fieldOfView = Mathf.Lerp(baseFov, faceFov, punch) - 4f * k;
 
                     // 섬광은 빠르게 사라지고, 중간에 두 번 더 번쩍인다 (스트로브)
@@ -167,7 +176,7 @@ namespace Escape.Core
                     // 붉은 기운은 느리고 약하게 맥동한다
                     TintAlpha = 0.14f + 0.06f * Mathf.Sin(t * 6f);
 
-                    Vector3 center = face.position + Vector3.down * aimDown;
+                    Vector3 center = face.position + Vector3.down * (aimDown + extraDown);
                     Vector3 dir = chaser.transform.forward;
                     float shake = shakeAmount * (1.6f - k) * (punch < 1f ? 0.3f : 1f);
                     Vector3 pos = center + dir * dist + Random.insideUnitSphere * shake;
