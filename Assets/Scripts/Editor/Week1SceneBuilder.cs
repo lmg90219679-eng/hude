@@ -232,7 +232,10 @@ namespace Escape.EditorTools
             camera.clearFlags = CameraClearFlags.Skybox;   // 창밖 밤하늘
             camera.backgroundColor = Color.black;
             cam.AddComponent<AudioListener>();
-            cam.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            var camData = cam.AddComponent<UniversalAdditionalCameraData>();
+            camData.renderPostProcessing = true;
+            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;   // 어두운 장면의 계단 현상을 줄인다 (MSAA보다 가볍다)
+            camData.antialiasingQuality = AntialiasingQuality.Medium;
 
             var lightObj = new GameObject("Flashlight");
             lightObj.transform.SetParent(camRoot, false);

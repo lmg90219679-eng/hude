@@ -32,6 +32,7 @@ namespace Escape.Core
     public class SaveData
     {
         public int version = 1;
+        public int layoutSig;        // 저장할 때 맵(문 위치 집합)의 서명. 다르면 맵이 바뀐 것이라 위치를 느슨하게 맞춘다
         public string savedAt;
         public int difficulty;
         public float elapsed;
@@ -77,7 +78,61 @@ namespace Escape.Core
         public static bool HasPending => pending != null;
         public static SaveData TakePending() { var p = pending; pending = null; return p; }
 
-        static string Key(Vector3 p) => $"{p.x:F1},{p.y:F1},{p.z:F1}";
+        static string Key(Vector3 p) => string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1},{1:F1},{2:F1}", p.x, p.y, p.z);
+
+        static bool TryParseKey(string k, out Vector3 p)
+        {
+            p = default;
+            var a = k.Split(',');
+            if (a.Length != 3) return false;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            if (!float.TryParse(a[0], System.Globalization.NumberStyles.Float, ci, out p.x)) return false;
+            if (!float.TryParse(a[1], System.Globalization.NumberStyles.Float, ci, out p.y)) return false;
+            return float.TryParse(a[2], System.Globalization.NumberStyles.Float, ci, out p.z);
+        }
+
+        /// <summary>맵 서명: 문 위치들의 합 (순서와 무관). 방 구성이 바뀌면 달라진다.</summary>
+        static int LayoutSignature()
+        {
+            unchecked
+            {
+                int sum = 0;
+                foreach (var door in Door.All)
+                {
+                    if (door == null) continue;
+                    int h = 17;
+                    foreach (char ch in Key(door.transform.position)) h = h * 31 + ch;
+                    sum += h;
+                }
+                return sum;
+            }
+        }
+
+        /// <summary>저장한 위치 키와 정확히 같은 것을 우선, 없으면 반경 안에서 가장 가까운 아직 안 쓴 저장 항목을 찾는다.</summary>
+        static T Match<T>(Dictionary<string, T> byKey, List<KeyValuePair<Vector3, string>> pos, HashSet<string> used, Vector3 p, float radius) where T : class
+        {
+            string key = Key(p);
+            if (byKey.TryGetValue(key, out var exact) && used.Add(key)) return exact;
+            string best = null;
+            float bestD = radius * radius;
+            foreach (var kv in pos)
+            {
+                if (used.Contains(kv.Value)) continue;
+                if (Mathf.Abs(kv.Key.y - p.y) > 1.5f) continue;
+                float d = (kv.Key - p).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = kv.Value; }
+            }
+            if (best == null) return null;
+            used.Add(best);
+            return byKey[best];
+        }
+
+        static List<KeyValuePair<Vector3, string>> PositionsOf<T>(Dictionary<string, T> byKey)
+        {
+            var list = new List<KeyValuePair<Vector3, string>>();
+            foreach (var k in byKey.Keys) if (TryParseKey(k, out var p)) list.Add(new KeyValuePair<Vector3, string>(p, k));
+            return list;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Hook()
@@ -144,6 +199,7 @@ namespace Escape.Core
             var d = new SaveData
             {
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                layoutSig = LayoutSignature(),
                 difficulty = (int)GameSettings.Difficulty,
                 elapsed = flow.Elapsed,
             };
@@ -235,11 +291,19 @@ namespace Escape.Core
             var fl = pc.GetComponentInChildren<Flashlight>();
             if (fl != null) fl.SetState(d.battery, d.lightOn);
 
+            // 맵이 바뀌어 서랍·문 위치가 조금 달라졌어도 가까운 것끼리 이어 붙인다 (정확히 같은 위치가 우선).
+            bool sameMap = d.layoutSig == LayoutSignature();
             var byKey = new Dictionary<string, ContainerSave>();
             foreach (var s in d.containers) byKey[s.k] = s;
+            var cPos = PositionsOf(byKey);
+            var cUsed = new HashSet<string>();
+            int cTotal = 0, cMatched = 0;
             foreach (var c in UnityEngine.Object.FindObjectsByType<Container>(FindObjectsSortMode.None))
             {
-                if (!byKey.TryGetValue(Key(c.transform.position), out var s)) continue;
+                cTotal++;
+                var s = Match(byKey, cPos, cUsed, c.transform.position, 1.5f);
+                if (s == null) continue;
+                cMatched++;
                 ItemDrop drop = null;
                 if (s.kind == 1) drop = ItemDrop.Item((ItemType)s.type);
                 else if (s.kind == 2) drop = ItemDrop.RoomKey(s.text);
@@ -249,9 +313,19 @@ namespace Escape.Core
 
             var doorByKey = new Dictionary<string, DoorSave>();
             foreach (var s in d.doors) doorByKey[s.k] = s;
+            var dPos = PositionsOf(doorByKey);
+            var dUsed = new HashSet<string>();
+            int dTotal = 0, dMatched = 0;
             foreach (var door in Door.All)
-                if (door != null && doorByKey.TryGetValue(Key(door.transform.position), out var s))
-                    door.RestoreState(s.open, s.unlocked, s.byChaser);
+            {
+                if (door == null) continue;
+                dTotal++;
+                var s = Match(doorByKey, dPos, dUsed, door.transform.position, 0.6f);
+                if (s == null) continue;
+                dMatched++;
+                door.RestoreState(s.open, s.unlocked, s.byChaser);
+            }
+            Debug.Log($"[GameSave] 불러옴: 맵 {(sameMap ? "같음" : "바뀜")}, 서랍 {cMatched}/{cTotal}, 문 {dMatched}/{dTotal}");
 
             if (PowerGrid.Instance != null) PowerGrid.Instance.RestoreRaised(d.powerRaised);
             foreach (var lever in UnityEngine.Object.FindObjectsByType<BreakerLever>(FindObjectsSortMode.None))
@@ -265,7 +339,11 @@ namespace Escape.Core
             if (ElevatorController.Instance != null)
                 ElevatorController.Instance.SetState(d.elevUnlocked, d.elevCabinFloor, d.elevState, d.elevDest, d.elevSeconds);
 
-            pc.SetState(new Vector3(d.px, d.py, d.pz), d.yaw, d.pitch, d.crouch);
+            // 맵이 바뀌어 저장한 자리가 벽이나 소품 속이면 가장 가까운 걸을 수 있는 자리로 옮긴다
+            var spawn = new Vector3(d.px, d.py, d.pz);
+            if (!sameMap && UnityEngine.AI.NavMesh.SamplePosition(spawn, out var navHit, 3f, UnityEngine.AI.NavMesh.AllAreas))
+                spawn = new Vector3(navHit.position.x, d.py, navHit.position.z);
+            pc.SetState(spawn, d.yaw, d.pitch, d.crouch);
 
             var saved = new Dictionary<string, ChaserSave>();
             foreach (var s in d.chasers) saved[s.name] = s;
@@ -281,7 +359,7 @@ namespace Escape.Core
             if (Escape.Audio.GameAudio.Instance != null) foreach (var s in d.sounds) Escape.Audio.GameAudio.Instance.RestoreSound(s);
 
             if (GameFlow.Instance != null) GameFlow.Instance.RestoreElapsed(d.elapsed);
-            inv.Say("저장한 판을 불러왔다");
+            inv.Say(sameMap ? "저장한 판을 불러왔다" : "저장한 판을 불러왔다 (맵이 바뀌어 일부 위치가 어긋날 수 있다)");
         }
     }
 

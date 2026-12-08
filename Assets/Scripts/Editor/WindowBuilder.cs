@@ -25,7 +25,8 @@ namespace Escape.EditorTools
                     foreach (float t in new[] { 0.25f, 0.75f }) if (!(room == TowerLayout.ExitRoom && Mathf.Abs(r.xMin + r.width * t - r.center.x) < 2.6f)) spots.Add((room, 'S', r.xMin + r.width * t));
                 if (r.yMax >= TowerLayout.SpanZ - 0.01f)
                     foreach (float t in new[] { 0.25f, 0.75f }) if (!(room == TowerLayout.StartRoom && Mathf.Abs(r.xMin + r.width * t - r.center.x) < 2.6f)) spots.Add((room, 'N', r.xMin + r.width * t));
-                if (r.xMin <= 0.01f) spots.Add((room, 'W', r.center.y + (room == 0 ? 3.2f : 0f)));   // 3층 전기실 문(z=4) 자리를 피한다
+                // 서쪽 벽의 z 0~8 구간은 3층 숨겨진 전기실의 입구(z=4)라 창을 내지 않는다 (창 턱이 문틈을 막았다)
+                if (r.xMin <= 0.01f && !(r.center.y > -1.5f && r.center.y < Cell + 1.5f)) spots.Add((room, 'W', r.center.y));
                 if (r.xMax >= TowerLayout.SpanX - 0.01f) spots.Add((room, 'E', r.center.y));
             }
             return spots;
