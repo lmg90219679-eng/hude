@@ -73,7 +73,7 @@ namespace Escape.EditorTools
             var color = profile.Add<ColorAdjustments>(true); // 차갑고 탁한 색
             color.saturation.Override(-48f);
             color.contrast.Override(28f);
-            color.postExposure.Override(-0.25f);
+            color.postExposure.Override(0.2f);
             color.colorFilter.Override(new Color(0.80f, 0.90f, 1.0f));
 
             var wb = profile.Add<WhiteBalance>(true);        // 푸른 쪽으로
@@ -149,7 +149,7 @@ namespace Escape.EditorTools
         static void SetupAmbient()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.014f, 0.015f, 0.02f);
+            RenderSettings.ambientLight = new Color(0.022f, 0.024f, 0.032f);
             // 창밖 하늘(스카이박스)이 바닥·벽에 반사돼 달이 맺히고 실내가 밝아지지 않게, 환경 반사를 끈다
             RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = null;
@@ -241,7 +241,7 @@ namespace Escape.EditorTools
             spot.range = 24f;
             spot.spotAngle = 50f;
             spot.innerSpotAngle = 30f;
-            spot.intensity = 9f;
+            spot.intensity = 14f;
             spot.shadows = LightShadows.Soft;
             lightObj.AddComponent<Flashlight>();
 
