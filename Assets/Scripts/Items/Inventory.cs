@@ -91,9 +91,27 @@ namespace Escape.Items
             LastMessageTime = Time.time;
         }
 
+        public float BatteryRechargeSeconds => batteryRechargeSeconds;
+
+        /// <summary>
+        /// 이 두 종류가 조합 규칙에 있는가 (가진 개수와는 상관없다). 잡동사니와 규칙에 없는 짝은 조합되지 않는다.
+        /// 인벤토리 창이 조합할 수 없는 칸을 흐리게 보여 줄 때도 쓴다.
+        /// </summary>
+        public static bool CanCombine(ItemType a, ItemType b)
+        {
+            if (a == b) return false;
+            if (Matches(a, b, ItemType.Battery, ItemType.Flashlight)) return true;
+            if (Matches(a, b, ItemType.SpareFlashlight, ItemType.Flashlight)) return true;
+            if (Matches(a, b, ItemType.Cloth, ItemType.Lighter)) return true;
+            if (ItemInfo.IsPiece(a) && ItemInfo.IsPiece(b)) return true;
+            return false;
+        }
+
         /// <summary>두 아이템을 조합한다. 성공하면 true.</summary>
         public bool TryCombine(ItemType a, ItemType b)
         {
+            if (!CanCombine(a, b)) return Fail();
+
             if (Matches(a, b, ItemType.Battery, ItemType.Flashlight))
             {
                 if (!Has(ItemType.Battery)) return Fail();
@@ -140,7 +158,7 @@ namespace Escape.Items
 
         bool Fail()
         {
-            Say("조합할 수 없다");
+            Say("이 둘은 조합할 수 없다");
             return false;
         }
 

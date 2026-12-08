@@ -16,6 +16,7 @@ namespace Escape.EditorTools
         static readonly string[] IconModels =
         {
             "RoomKey", "KeyPiece", "MasterKey", "Battery", "ClothRag", "Lighter", "Crowbar", "WireCoil", "SpareFlashlight", "SecurityCard",
+            "PillBottle", "Syringe", "BandageRoll", "Notebook", "Scalpel",
         };
 
         static Texture2D RenderIcon(PreviewRenderUtility pru, Color bg)

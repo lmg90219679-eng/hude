@@ -32,6 +32,7 @@ namespace Escape.UI
         bool bigMap;
         int mapFloor;
         ItemType? selected;
+        int invScroll;   // 소지품 칸을 넘긴 줄 수 (잡동사니까지 주울 수 있어 칸이 12개를 넘을 수 있다)
         float toastUntil;
         int lastFloor = -1;
         string toast = "";
@@ -107,6 +108,7 @@ namespace Escape.UI
         {
             inventoryOpen = open;
             selected = null;
+            invScroll = 0;
             if (open) bigMap = false;
             if (player != null) player.InputLocked = open;
             Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
@@ -200,6 +202,11 @@ namespace Escape.UI
                 case ItemType.SpareFlashlight: return "SpareFlashlight";
                 case ItemType.MasterKey: return "MasterKey";
                 case ItemType.SecurityCard: return "SecurityCard";
+                case ItemType.PillBottle: return "PillBottle";
+                case ItemType.Syringe: return "Syringe";
+                case ItemType.BandageRoll: return "BandageRoll";
+                case ItemType.Notebook: return "Notebook";
+                case ItemType.Scalpel: return "Scalpel";
                 default: return ItemInfo.IsPiece(t) ? "KeyPiece" : "RoomKey";
             }
         }
@@ -247,6 +254,11 @@ namespace Escape.UI
                 case ItemType.Wire: return "전선. 전원함을 되살리는 데 쓴다.";
                 case ItemType.SecurityCard: return "직원 출입카드. 비밀 엘리베이터의 잠금을 해제한다.";
                 case ItemType.MasterKey: return "탈출 열쇠. 1층 정문에서 쓴다.";
+                case ItemType.PillBottle: return "빈 약병. 라벨이 지워져 읽을 수 없다. 어디에도 쓸 수 없고 조합되지 않는다.";
+                case ItemType.Syringe: return "녹슨 주사기. 쓸 수 없고 조합되지 않는다.";
+                case ItemType.BandageRoll: return "얼룩진 붕대. 쓸 데가 없고 조합되지 않는다.";
+                case ItemType.Notebook: return "눅눅한 수첩. 글씨가 번져 읽을 수 없다. 조합되지 않는다.";
+                case ItemType.Scalpel: return "녹슨 메스. 쓸 수 없고 조합되지 않는다.";
                 default:
                     return ItemInfo.IsPiece(t) ? "탈출 열쇠 조각. 다섯 층의 조각을 모두 모으면 합쳐서 탈출 열쇠를 만들 수 있다. 조각 두 개를 차례로 눌러 합친다." : "";
             }
@@ -611,28 +623,49 @@ namespace Escape.UI
         void DrawInventory(float w, float h)
         {
             Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.55f));
-            var panel = new Rect(w * 0.5f - 540, h * 0.5f - 300, 1080, 600);
+            // 쉬움 모드는 왼쪽에 조합표를 붙인다: 소지품 창과 조합표를 합쳐 가운데에 놓고, 화면이 좁으면 창을 오른쪽으로 밀어 자리를 낸다
+            float recipeW = 0f, panelX = w * 0.5f - 540;
+            if (GameSettings.Difficulty == Difficulty.Easy)
+            {
+                recipeW = Mathf.Clamp(w - 1080f - 12f - 24f, 0f, 380f);
+                if (recipeW >= 240f) panelX = (w - (1080f + 12f + recipeW)) * 0.5f + recipeW + 12f;
+                else recipeW = 0f;
+            }
+            var panel = new Rect(panelX, h * 0.5f - 300, 1080, 600);
             Frame(panel, Panel, Border, 2f);
             Shadowed(new Rect(panel.x + 28, panel.y + 18, 400, 40), "소지품", title);
             GUI.Label(new Rect(panel.x + 28, panel.y + 58, 560, 26), "아이템 두 개를 차례로 눌러 조합한다", new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } });
 
-            // 슬롯 격자 (4열)
+            // 슬롯 격자 (4열, 세 줄까지 보이고 마우스 휠로 넘긴다)
             var owned = inventory.Owned().ToList();
-            const int cols = 4;
-            const float slotW = 148f, slotH = 156f, gap = 12f;
+            const int cols = 4, visibleRows = 3;
+            const float slotW = 148f, slotH = 112f, gap = 12f;
             float gx = panel.x + 28, gy = panel.y + 96;
-            for (int i = 0; i < Mathf.Max(owned.Count, 12); i++)
+            int totalRows = Mathf.Max(visibleRows, (owned.Count + cols - 1) / cols);
+            int maxScroll = Mathf.Max(0, totalRows - visibleRows);
+            var wheel = Event.current;
+            if (wheel.type == EventType.ScrollWheel && panel.Contains(wheel.mousePosition))
             {
-                var sr = new Rect(gx + (i % cols) * (slotW + gap), gy + (i / cols) * (slotH + gap), slotW, slotH);
-                if (sr.yMax > panel.yMax - 110) break;
+                invScroll = Mathf.Clamp(invScroll + (wheel.delta.y > 0 ? 1 : -1), 0, maxScroll);
+                wheel.Use();
+            }
+            invScroll = Mathf.Clamp(invScroll, 0, maxScroll);
+            for (int cell = 0; cell < visibleRows * cols; cell++)
+            {
+                int i = invScroll * cols + cell;
+                var sr = new Rect(gx + (cell % cols) * (slotW + gap), gy + (cell / cols) * (slotH + gap), slotW, slotH);
                 if (i >= owned.Count) { Frame(sr, new Color(0.06f, 0.065f, 0.08f, 0.6f), new Color(0.22f, 0.24f, 0.28f, 0.7f), 1f); continue; }
 
                 var item = owned[i];
                 bool sel = selected == item;
+                // 아이템을 하나 골랐으면, 그것과 조합할 수 없는 칸은 흐리게 보인다
+                bool dim = selected.HasValue && !sel && !Inventory.CanCombine(selected.Value, item);
                 bool hover = sr.Contains(Event.current.mousePosition);
-                Frame(sr, sel ? new Color(0.22f, 0.2f, 0.1f, 0.95f) : hover ? new Color(0.13f, 0.14f, 0.18f, 0.95f) : new Color(0.08f, 0.09f, 0.11f, 0.95f), sel ? Gold : new Color(0.4f, 0.43f, 0.5f), sel ? 3f : 1.5f);
-                DrawIcon(new Rect(sr.x + 14, sr.y + 8, slotW - 28, 98), IconName(item), IconTint(item));
-                GUI.Label(new Rect(sr.x + 4, sr.y + 108, slotW - 8, 44), ItemInfo.Label(item), new GUIStyle(small) { fontSize = 16, wordWrap = true });
+                Frame(sr, sel ? new Color(0.22f, 0.2f, 0.1f, 0.95f) : hover && !dim ? new Color(0.13f, 0.14f, 0.18f, 0.95f) : new Color(0.08f, 0.09f, 0.11f, 0.95f), sel ? Gold : new Color(0.4f, 0.43f, 0.5f), sel ? 3f : 1.5f);
+                var oldColor = GUI.color;
+                if (dim) GUI.color = new Color(1f, 1f, 1f, 0.35f);
+                DrawIcon(new Rect(sr.x + 14, sr.y + 6, slotW - 28, 64), IconName(item), IconTint(item));
+                GUI.Label(new Rect(sr.x + 4, sr.y + 72, slotW - 8, 36), ItemInfo.Label(item), new GUIStyle(small) { fontSize = 16, wordWrap = true });
                 int count = inventory.Count(item);
                 if (count > 1)
                 {
@@ -640,8 +673,11 @@ namespace Escape.UI
                     Frame(br, new Color(0.1f, 0.1f, 0.12f, 0.95f), Gold, 1.5f);
                     GUI.Label(br, "x" + count, new GUIStyle(small) { fontSize = 15 });
                 }
+                GUI.color = oldColor;
                 if (GUI.Button(sr, GUIContent.none, GUIStyle.none)) { Escape.Audio.GameAudio.Instance?.PlayClick(); OnItemClicked(item); }
             }
+            if (maxScroll > 0)
+                GUI.Label(new Rect(panel.x + 28, panel.yMax - 128, cols * (slotW + gap), 22), $"마우스 휠로 넘기기 ({invScroll + 1}/{maxScroll + 1})", new GUIStyle(tiny) { alignment = TextAnchor.MiddleLeft });
 
             // 오른쪽: 설명과 조합법
             float ix = panel.x + 28 + cols * (slotW + gap) + 8, iw = panel.xMax - ix - 28;
@@ -665,6 +701,9 @@ namespace Escape.UI
                 GUI.Label(new Rect(infoBox.x + 14, infoBox.y + 46, iw - 28, 300), recipes, new GUIStyle(small) { fontSize = 17, alignment = TextAnchor.UpperLeft, wordWrap = true });
             }
 
+            // 쉬움(초급) 모드: 왼쪽에 조합표(무엇 + 무엇 = 무엇, 지속시간)를 보여 준다
+            if (recipeW > 0f) DrawRecipePanel(panel, recipeW);
+
             // 아래: 방 열쇠
             var keyBox = new Rect(panel.x + 28, panel.yMax - 100, panel.width - 56, 66);
             Frame(keyBox, new Color(0.06f, 0.065f, 0.08f, 0.9f), new Color(0.3f, 0.32f, 0.38f), 1.5f);
@@ -684,10 +723,83 @@ namespace Escape.UI
                 GUI.Label(new Rect(panel.x, panel.yMax - 30, panel.width, 28), inventory.LastMessage, new GUIStyle(small) { fontSize = 18, normal = { textColor = Gold } });
         }
 
+        /// <summary>쉬움 모드의 조합표. 무엇과 무엇을 합치면 무엇이 되고 얼마나 가는지 보여 준다. 지금 만들 수 있는 것은 금색으로 표시한다.</summary>
+        void DrawRecipePanel(Rect inv, float w)
+        {
+            var box = new Rect(inv.x - w - 12f, inv.y, w, inv.height);
+            Frame(box, Panel, Border, 2f);
+            Shadowed(new Rect(box.x + 18, box.y + 14, box.width - 36, 34), "조합표", title);
+            GUI.Label(new Rect(box.x + 18, box.y + 50, box.width - 36, 22), "쉬움 모드 도움말", new GUIStyle(small) { fontSize = 14, alignment = TextAnchor.MiddleLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.5f) } });
+
+            float drain = Mathf.Max(0.01f, GameSettings.BatteryDrain);
+            float recharge = inventory.BatteryRechargeSeconds;
+            float maxB = flashlight != null ? flashlight.MaxBattery : 600f;
+            float smoke = interactor != null ? interactor.SmokeDuration : 4f;
+            float smokeR = interactor != null ? interactor.SmokeNoiseRadius : 22f;
+
+            var rows = new (string combo, string result, string detail, bool ready)[]
+            {
+                ("배터리 + 손전등", "손전등 충전", $"한 번에 +{recharge:0}초 분량 (켜 두면 약 {recharge / drain:0}초), 최대 {maxB:0}초까지.",
+                    inventory.Has(ItemType.Battery)),
+                ("예비 손전등 + 손전등", "배터리 가득", $"배터리를 가득 채운다 (켜 두면 약 {maxB / drain:0}초). 다하면 자동 교체되기도 한다.",
+                    inventory.Has(ItemType.SpareFlashlight)),
+                ("천 + 라이터", "연막", $"G로 던진다. 약 {smoke:0}초 연기가 나고 {smokeR:0}m 안 추적자가 끌려온다. 1회용.",
+                    inventory.Has(ItemType.Cloth) && inventory.Has(ItemType.Lighter)),
+                ($"열쇠 조각 {Inventory.PiecesRequired}개", "탈출 열쇠", $"층마다 1개씩 모은 조각을 합친다 (지금 {inventory.PieceCount}/{Inventory.PiecesRequired}). 1층 정문에서 쓴다.",
+                    inventory.PieceCount >= Inventory.PiecesRequired),
+            };
+            string notes = "쇠막대: 잠긴 문 앞에서 F (큰 소음)\n전선: 전원함에서 F\n출입카드: 엘리베이터 호출 패널에서\n약병·주사기·붕대·수첩·메스: 주울 수만 있고 조합은 안 된다";
+
+            // 칸 안에 다 들어가도록 글 크기를 줄여 가며 높이를 잰다
+            float inner = box.width - 28f - 24f;
+            int fs = 18;
+            float total;
+            GUIStyle comboStyle, resultStyle, detailStyle, noteStyle;
+            do
+            {
+                comboStyle = new GUIStyle(small) { fontSize = fs, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, wordWrap = true };
+                resultStyle = new GUIStyle(small) { fontSize = fs, alignment = TextAnchor.UpperLeft, wordWrap = true };
+                detailStyle = new GUIStyle(small) { fontSize = fs - 4, alignment = TextAnchor.UpperLeft, wordWrap = true, normal = { textColor = new Color(1f, 1f, 1f, 0.72f) } };
+                noteStyle = new GUIStyle(small) { fontSize = fs - 4, alignment = TextAnchor.UpperLeft, wordWrap = true, normal = { textColor = new Color(0.7f, 0.9f, 1f) } };
+                total = 0f;
+                foreach (var r in rows)
+                    total += 12f + comboStyle.CalcHeight(new GUIContent(r.combo), inner) + resultStyle.CalcHeight(new GUIContent("→ " + r.result), inner)
+                             + detailStyle.CalcHeight(new GUIContent(r.detail), inner) + 10f;
+                total += noteStyle.CalcHeight(new GUIContent(notes), box.width - 36f) + 16f;
+                fs--;
+            } while (total > box.height - 90f && fs >= 13);
+
+            float y = box.y + 82f;
+            foreach (var r in rows)
+            {
+                var c = r.ready ? Gold : new Color(0.85f, 0.88f, 0.95f);
+                comboStyle.normal.textColor = c;
+                resultStyle.normal.textColor = r.ready ? Gold : new Color(0.7f, 0.9f, 0.7f);
+                float ch = comboStyle.CalcHeight(new GUIContent(r.combo), inner);
+                float rh = resultStyle.CalcHeight(new GUIContent("→ " + r.result), inner);
+                float dh = detailStyle.CalcHeight(new GUIContent(r.detail), inner);
+                var rect = new Rect(box.x + 14, y, box.width - 28, 12f + ch + rh + dh);
+                Frame(rect, new Color(0.06f, 0.065f, 0.08f, 0.9f), r.ready ? Gold : new Color(0.3f, 0.32f, 0.38f), r.ready ? 2f : 1f);
+                GUI.Label(new Rect(rect.x + 12, rect.y + 5, inner, ch), r.combo, comboStyle);
+                GUI.Label(new Rect(rect.x + 12, rect.y + 5 + ch, inner, rh), "→ " + r.result, resultStyle);
+                GUI.Label(new Rect(rect.x + 12, rect.y + 5 + ch + rh, inner, dh), r.detail, detailStyle);
+                y += rect.height + 10f;
+            }
+
+            float nh = noteStyle.CalcHeight(new GUIContent(notes), box.width - 36f);
+            GUI.Label(new Rect(box.x + 18, y + 4f, box.width - 36, nh), notes, noteStyle);
+        }
+
         void OnItemClicked(ItemType item)
         {
             if (selected == null) { selected = item; return; }
             if (selected == item) { selected = null; return; }
+            if (!Inventory.CanCombine(selected.Value, item))
+            {
+                inventory.Say($"{ItemInfo.Label(selected.Value)}와(과) {ItemInfo.Label(item)}은(는) 조합할 수 없다");
+                selected = item;   // 다른 칸을 눌렀으면 그 칸을 새로 고른다
+                return;
+            }
             inventory.TryCombine(selected.Value, item);
             selected = null;
         }

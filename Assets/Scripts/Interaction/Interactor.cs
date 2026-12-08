@@ -28,6 +28,9 @@ namespace Escape.Interaction
         [SerializeField] float smokeNoiseRadius = 22f;
         [SerializeField] float smokeDuration = 4f;
 
+        public float SmokeDuration => smokeDuration;
+        public float SmokeNoiseRadius => smokeNoiseRadius;
+
         public Inventory Inventory => inventory;
         public PlayerController Player => player;
         public string CurrentPrompt { get; private set; }

@@ -230,8 +230,7 @@ namespace Escape.Core
                 var drop = c.Content;
                 if (drop != null)
                 {
-                    if (drop.IsJunk) { s.kind = 3; s.text = drop.JunkName; }
-                    else if (drop.Type.HasValue) { s.kind = 1; s.type = (int)drop.Type.Value; }
+                    if (drop.Type.HasValue) { s.kind = 1; s.type = (int)drop.Type.Value; }
                     else { s.kind = 2; s.text = drop.KeyId; }
                 }
                 d.containers.Add(s);

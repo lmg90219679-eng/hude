@@ -15,7 +15,6 @@ namespace Escape.Items
         /// <summary>물건 종류 → Resources/Items 안의 prefab 이름.</summary>
         public static string ModelName(ItemDrop drop)
         {
-            if (drop.IsJunk) return drop.JunkName;
             if (!drop.Type.HasValue) return "RoomKey";
             switch (drop.Type.Value)
             {
@@ -27,6 +26,11 @@ namespace Escape.Items
                 case ItemType.SpareFlashlight: return "SpareFlashlight";
                 case ItemType.SecurityCard: return "SecurityCard";
                 case ItemType.MasterKey: return "MasterKey";
+                case ItemType.PillBottle: return "PillBottle";
+                case ItemType.Syringe: return "Syringe";
+                case ItemType.BandageRoll: return "BandageRoll";
+                case ItemType.Notebook: return "Notebook";
+                case ItemType.Scalpel: return "Scalpel";
                 default: return ItemInfo.IsPiece(drop.Type.Value) ? "KeyPiece" : null;
             }
         }
@@ -45,7 +49,7 @@ namespace Escape.Items
                 model.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);   // 서랍마다 놓인 방향이 조금씩 다르다
                 foreach (var c in model.GetComponentsInChildren<Collider>()) Object.Destroy(c);
 
-                if (!drop.IsJunk && (!drop.Type.HasValue || drop.Type.Value == ItemType.MasterKey || ItemInfo.IsPiece(drop.Type.Value)))
+                if ((!drop.Type.HasValue || drop.Type.Value == ItemType.MasterKey || ItemInfo.IsPiece(drop.Type.Value)))
                     AddGlow(model, GlowColor(drop));
                 return root;
             }
@@ -81,11 +85,6 @@ namespace Escape.Items
 
         static void BuildPrimitive(ItemDrop drop, GameObject root)
         {
-            if (drop.IsJunk)
-            {
-                Part(root, PrimitiveType.Cube, new Vector3(0, 0.03f, 0), new Vector3(0.08f, 0.06f, 0.08f), new Color(0.4f, 0.35f, 0.3f), Quaternion.identity);
-                return;
-            }
             if (!drop.Type.HasValue)
             {
                 BuildRoomKey(root.transform);
@@ -122,7 +121,11 @@ namespace Escape.Items
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0.011f, 0.03f), new Vector3(0.17f, 0.004f, 0.02f), Color.white, Quaternion.Euler(0, 15, 0));
                     break;
                 default:
-                    if (ItemInfo.IsPiece(drop.Type.Value) || drop.Type.Value == ItemType.MasterKey)
+                    if (ItemInfo.IsJunk(drop.Type.Value))
+                    {
+                        Part(root, PrimitiveType.Cube, new Vector3(0, 0.03f, 0), new Vector3(0.08f, 0.06f, 0.08f), new Color(0.4f, 0.35f, 0.3f), Quaternion.identity);
+                    }
+                    else if (ItemInfo.IsPiece(drop.Type.Value) || drop.Type.Value == ItemType.MasterKey)
                     {
                         int index = (int)drop.Type.Value - (int)ItemType.Piece0;
                         Color c = Color.HSVToRGB(Mathf.Clamp01(index / 5f), 0.7f, 1f);

@@ -17,6 +17,12 @@ namespace Escape.Items
         Piece4,           // 3층
         MasterKey,        // 조각 5개를 합친 탈출 열쇠
         SecurityCard,     // 간호사실의 직원 출입카드 (엘리베이터 잠금 해제)
+        // 잡동사니: 서랍에서 나오면 전부 주울 수 있지만 조합에는 쓰이지 않는다 (저장 파일 호환 때문에 맨 뒤에 둔다)
+        PillBottle,       // 약병
+        Syringe,          // 주사기
+        BandageRoll,      // 붕대
+        Notebook,         // 수첩
+        Scalpel,          // 메스
     }
 
     public static class ItemInfo
@@ -40,7 +46,30 @@ namespace Escape.Items
                 case ItemType.Piece4: return "탈출 열쇠 조각 (3층)";
                 case ItemType.MasterKey: return "탈출 열쇠";
                 case ItemType.SecurityCard: return "직원 출입카드";
+                case ItemType.PillBottle: return "약병";
+                case ItemType.Syringe: return "주사기";
+                case ItemType.BandageRoll: return "붕대";
+                case ItemType.Notebook: return "수첩";
+                case ItemType.Scalpel: return "메스";
                 default: return t.ToString();
+            }
+        }
+
+        /// <summary>쓸 데 없는 잡동사니인가 (줍기만 하고 조합에는 쓰이지 않는다).</summary>
+        public static bool IsJunk(ItemType t) => t >= ItemType.PillBottle && t <= ItemType.Scalpel;
+
+        public static readonly ItemType[] JunkTypes = { ItemType.PillBottle, ItemType.Syringe, ItemType.BandageRoll, ItemType.Notebook, ItemType.Scalpel };
+
+        /// <summary>예전 저장 파일의 잡동사니 이름(모델 이름) → 아이템 종류.</summary>
+        public static ItemType FromJunkName(string name)
+        {
+            switch (name)
+            {
+                case "Syringe": return ItemType.Syringe;
+                case "BandageRoll": return ItemType.BandageRoll;
+                case "Notebook": return ItemType.Notebook;
+                case "Scalpel": return ItemType.Scalpel;
+                default: return ItemType.PillBottle;
             }
         }
 
@@ -55,12 +84,9 @@ namespace Escape.Items
         public ItemType? Type;      // null이면 방 열쇠
         public string KeyId;        // 방 열쇠일 때 문 번호 (예: "2F-3")
 
-        public string JunkName;     // 값이 있으면 주울 수 없는 잡동사니 (약병, 주사기 등): 서랍 안에 보이기만 한다
-
-        public bool IsJunk => !string.IsNullOrEmpty(JunkName);
-
         public static ItemDrop Item(ItemType t) => new ItemDrop { Type = t };
         public static ItemDrop RoomKey(string id) => new ItemDrop { Type = null, KeyId = id };
-        public static ItemDrop Junk(string name) => new ItemDrop { Type = null, JunkName = name };
+        /// <summary>예전 저장 파일의 잡동사니(이름) 칸을 줍을 수 있는 아이템으로 바꾼다.</summary>
+        public static ItemDrop Junk(string name) => Item(ItemInfo.FromJunkName(name));
     }
 }

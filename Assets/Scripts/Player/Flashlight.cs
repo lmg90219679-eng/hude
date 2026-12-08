@@ -24,6 +24,7 @@ namespace Escape.Player
 
         public bool IsOn { get; private set; }
         public float BatteryRatio => battery / maxBattery;
+        public float MaxBattery => maxBattery;
 
         void Awake()
         {
