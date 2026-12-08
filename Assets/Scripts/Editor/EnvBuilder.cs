@@ -189,7 +189,8 @@ namespace Escape.EditorTools
                     Rect rc = TowerLayout.RoomRect(room);
                     int h = (room * 7919 + f * 104729) & 0x7fffffff;
                     bool corridor = TowerLayout.IsCorridorRoom(room);
-                    if (!corridor && h % 100 < 22) continue;   // 불이 나간 방
+                    bool startRoom = f == TowerLayout.GroundFloor && room == TowerLayout.StartRoom;   // 시작 방은 불이 켜져 있어 처음에 보인다
+                    if (!corridor && !startRoom && h % 100 < 22) continue;   // 불이 나간 방
 
                     bool alongX = rc.width >= rc.height;
                     float length = alongX ? rc.width : rc.height;
@@ -207,10 +208,10 @@ namespace Escape.EditorTools
                         lg.type = LightType.Point;
                         lg.range = corridor ? 8f : Mathf.Clamp(Mathf.Max(rc.width, rc.height) * 0.75f, 5f, 9f);
                         lg.color = RoomThemes.LightColorTable[env.light % RoomThemes.LightColors];
-                        lg.intensity = 0.3f;
+                        lg.intensity = startRoom ? 4f : 0.3f;   // 시작 방은 손전등이 꺼져도 윤곽이 보일 만큼
                         lg.shadows = LightShadows.None;
                         if (f <= 1) go.AddComponent<PowerLight>();                 // 지하: 발전기 복구 전에는 꺼져 있다
-                        else if (env.flicker == 1)
+                        else if (env.flicker == 1 && !startRoom)
                         {
                             var fl = go.AddComponent<FlickerLight>();
                             fl.SetBase(0.34f);

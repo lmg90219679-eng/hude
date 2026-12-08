@@ -16,7 +16,7 @@ namespace Escape.Player
     {
         [SerializeField] float maxBattery = 600f;      // 켜 둔 상태로 버틸 수 있는 시간(초). 한 판이 1시간이라 넉넉히
         [SerializeField] float flickerBelow = 0.15f;   // 배터리 비율이 이 아래면 깜빡임
-        [SerializeField] float intensity = 14f;
+        [SerializeField] float intensity = 18f;
 
         Light spot;
         Inventory inventory;
