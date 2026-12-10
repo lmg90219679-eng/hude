@@ -631,7 +631,9 @@ namespace Escape.UI
                 if (recipeW >= 240f) panelX = (w - (1080f + 12f + recipeW)) * 0.5f + recipeW + 12f;
                 else recipeW = 0f;
             }
-            var panel = new Rect(panelX, h * 0.5f - 300, 1080, 600);
+            // 조합표가 붙으면 왼쪽 위 미니맵과 겹치지 않게 창을 조금 내린다 (자리가 있을 때만)
+            float panelY = h * 0.5f - 300 + (recipeW > 0f ? Mathf.Clamp(h - (h * 0.5f + 300) - 40f, 0f, 60f) : 0f);
+            var panel = new Rect(panelX, panelY, 1080, 600);
             Frame(panel, Panel, Border, 2f);
             Shadowed(new Rect(panel.x + 28, panel.y + 18, 400, 40), "소지품", title);
             GUI.Label(new Rect(panel.x + 28, panel.y + 58, 560, 26), "아이템 두 개를 차례로 눌러 조합한다", new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } });
@@ -665,7 +667,7 @@ namespace Escape.UI
                 var oldColor = GUI.color;
                 if (dim) GUI.color = new Color(1f, 1f, 1f, 0.35f);
                 DrawIcon(new Rect(sr.x + 14, sr.y + 6, slotW - 28, 64), IconName(item), IconTint(item));
-                GUI.Label(new Rect(sr.x + 4, sr.y + 72, slotW - 8, 36), ItemInfo.Label(item), new GUIStyle(small) { fontSize = 16, wordWrap = true });
+                GUI.Label(new Rect(sr.x + 4, sr.y + 72, slotW - 8, 36), ItemInfo.Label(item), new GUIStyle(small) { fontSize = ItemInfo.Label(item).Length > 8 ? 13 : 16, wordWrap = true });
                 int count = inventory.Count(item);
                 if (count > 1)
                 {
