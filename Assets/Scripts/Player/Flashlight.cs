@@ -16,7 +16,8 @@ namespace Escape.Player
     {
         [SerializeField] float maxBattery = 600f;      // 켜 둔 상태로 버틸 수 있는 시간(초). 한 판이 1시간이라 넉넉히
         [SerializeField] float flickerBelow = 0.15f;   // 배터리 비율이 이 아래면 깜빡임
-        [SerializeField] float intensity = 18f;
+        // 켰을 때 세기. 씬에 저장된 값에 끌려가지 않게 직렬화하지 않는다 (2026-12-10: 18 -> 28, 끈 상태를 밝힌 만큼 켠 상태와의 차이를 유지)
+        float intensity = 28f;
 
         Light spot;
         Inventory inventory;
@@ -61,7 +62,7 @@ namespace Escape.Player
         }
 
         // 손전등을 껐을 때는 화면 노출을 조금 올려 윤곽이 보이게 한다 (켜면 원래대로). 런타임 복사본(profile)만 바꾼다.
-        const float UnlitExposureBoost = 0.8f;
+        const float UnlitExposureBoost = 2.6f;
         UnityEngine.Rendering.Universal.ColorAdjustments grade;
         float baseExposure;
         bool gradeSearched;

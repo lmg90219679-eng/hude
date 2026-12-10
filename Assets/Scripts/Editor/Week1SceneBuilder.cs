@@ -244,7 +244,7 @@ namespace Escape.EditorTools
             spot.range = 24f;
             spot.spotAngle = 50f;
             spot.innerSpotAngle = 30f;
-            spot.intensity = 18f;
+            spot.intensity = 28f;
             spot.shadows = LightShadows.Soft;
             lightObj.AddComponent<Flashlight>();
 
