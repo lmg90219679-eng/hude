@@ -67,7 +67,7 @@ namespace Escape.Audio
         int lastFloor = -1;
 
         // 층 번호 0=지하2 ... 4=3층. 배경음 크기, 불시 소리 간격(초), 크기, 종류
-        static readonly float[] BedVolume = { 0.85f, 0.7f, 0.6f, 0.5f, 0.4f };
+        static readonly float[] BedVolume = { 0.85f, 0.7f, 0.6f, 0.5f, 0.7f };   // 3층은 소리가 적어 0.4에서는 거의 안 들려 0.7로 올림 (그래도 실제 크기는 지하·1·2층보다 작다)
         static readonly float[] EventMin = { 7f, 12f, 20f, 30f, 45f };
         static readonly float[] EventMax = { 15f, 25f, 40f, 55f, 80f };
         static readonly float[] EventVolume = { 1f, 0.85f, 0.7f, 0.55f, 0.4f };
